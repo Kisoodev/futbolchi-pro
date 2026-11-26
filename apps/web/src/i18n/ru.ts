@@ -152,7 +152,7 @@ export const ru: Messages = {
   menuPrice: (amount) => `Создать нового футболиста — ${amount}`,
   menuLoadGame: 'Загрузить игру',
   menuContinue: "Продолжить",
-  menuLoadGameOf: (name, season, week) => `${name} · сезон ${season}, неделя ${week}`,
+  menuLoadGameOf: (name, season, week) => `${name} · сезон ${season}, тур ${week}`,
   menuLoadGameSummary: (name, season) => `${name} · сезон ${season} завершён`,
   menuNoSave: 'Нет сохранённой игры',
   menuInfo: 'Информация',
@@ -224,7 +224,7 @@ export const ru: Messages = {
   serverDown: 'Нет связи с сервером. Попробуйте ещё раз чуть позже.',
 
   // Week / training
-  seasonWeek: (season, week, total) => `Сезон ${season} · Неделя ${week}/${total}`,
+  seasonWeek: (season, week, total) => `Сезон ${season} · Тур ${week}/${total}`,
   ovr: 'Общий рейтинг',
   age: (n) => p(n, 'год', 'года', 'лет'),
   fatigue: 'Усталость',
@@ -266,7 +266,7 @@ export const ru: Messages = {
     `${p(apps, 'матч', 'матча', 'матчей')} · ${p(goals, 'гол', 'гола', 'голов')} · ${p(assists, 'передача', 'передачи', 'передач')}`,
 
   // Match
-  matchTitle: (week) => `Матч ${week}-й недели`,
+  matchTitle: (week) => `Матч ${week}-го тура`,
   roles: {
     start: 'В стартовом составе',
     sub: 'Вышел на замену',

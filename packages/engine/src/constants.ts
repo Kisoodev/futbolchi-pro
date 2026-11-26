@@ -185,13 +185,39 @@ export const TIERS: Tier[] = [2, 3, 4];
 export const START_TIER: Tier = 4;
 /** The highest league in play. */
 export const TOP_TIER: Tier = 2;
-/** Only the champion goes up (and only the last club goes down, so every league keeps 16 clubs). */
-export const PROMOTION_SPOTS = 1;
-export const RELEGATION_SPOTS = 1;
-/** Noise used to rank clubs in tiers that are not simulated. */
+/**
+ * The road Akademiya → 2-liga → 1-liga (docs/SEASON.md): the top two of a
+ * league go up, and the bottom two of the league above come down in their
+ * place, so every league keeps 16 clubs.
+ */
+export const PROMOTION_SPOTS = 2;
+export const RELEGATION_SPOTS = 2;
+/** Clubs that go up strengthen their squad in the summer (+OVR to every player, inside the new league's range). */
+export const PROMOTED_SQUAD_BOOST = 2;
+/** Noise used to rank clubs of a league with no table (only very old saves). */
 export const UNSIMULATED_TIER_NOISE = 6;
 export const POINTS_WIN = 3;
 export const POINTS_DRAW = 1;
+
+// ---------- Season calendar ----------
+/** The first half ends after this round; the winter break and the winter transfer window follow. */
+export const WINTER_BREAK_AFTER = 15;
+/**
+ * Month of each round (0 = January): August to November, the winter break
+ * (December–January), then February to May.
+ */
+export const ROUND_MONTHS: number[] = [
+  7, 7, 7, 7, 8, 8, 8, 8, 9, 9, 9, 9, 10, 10, 10,
+  1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4,
+];
+
+// ---------- Other leagues (a quick score model, docs/SEASON.md) ----------
+/**
+ * Every league plays every week. The persona's league uses the full match
+ * engine; the others use a Poisson score model on the clubs' strengths:
+ * goals ~ Poisson(mean × e^(±slope × (gap + home) / 2)).
+ */
+export const QUICK_SIM = { meanGoals: 1.3, slope: 0.113, home: 1.2 };
 
 // ---------- Transfers ----------
 

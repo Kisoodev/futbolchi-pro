@@ -1,15 +1,8 @@
-import {
-  personaLevel,
-  sortTable,
-  STAT_KEYS,
-  constants as C,
-  type Club,
-  type PersonaView,
-  type Season,
-} from '@futbolchi/engine';
+import { personaLevel, STAT_KEYS, constants as C, type Club, type PersonaView } from '@futbolchi/engine';
 import { tx } from '../i18n';
 import { Avatar } from '../art/Avatar';
 import { Crest } from './Crest';
+import { RatingCard } from './RatingCard';
 
 export function StatBars({ persona }: { persona: PersonaView }) {
   const w = C.POSITION_WEIGHTS[persona.position];
@@ -28,21 +21,24 @@ export function StatBars({ persona }: { persona: PersonaView }) {
   );
 }
 
+/** The persona at the top of the week screen: portrait in the club's colour, name, position, club, rating card. */
 export function PersonaHeader({ persona, club }: { persona: PersonaView; club: Club }) {
   return (
-    <div className="persona-header" style={{ borderColor: club.color }}>
-      <Avatar appearance={persona.appearance} kit={club.color} scale={1.6} crop="bust" className="mini-avatar" />
-      <div className="ovr">
-        <strong>{personaLevel(persona)}</strong>
-        <small>{tx.ovr}</small>
-      </div>
-      <div>
+    <div className="persona-header" style={{ ['--club' as string]: club.color }}>
+      <span className="ph-portrait">
+        <Avatar appearance={persona.appearance} kit={club.color} scale={1.6} crop="bust" className="mini-avatar" />
+      </span>
+      <div className="ph-main">
         <h2>{persona.name}</h2>
-        <p className="muted">
-          {tx.positions[persona.position]} · {club.name} · {tx.age(persona.age)}
+        <p className="ph-meta">
+          <b>{persona.position}</b> {tx.positions[persona.position]} · {tx.age(persona.age)}
         </p>
-        <p className="muted small">{tx.careerLine(persona.career.apps, persona.career.goals, persona.career.assists)}</p>
+        <p className="ph-club">
+          <Crest club={club} size={14} /> {club.name}
+        </p>
+        <p className="ph-career">{tx.careerLine(persona.career.apps, persona.career.goals, persona.career.assists)}</p>
       </div>
+      <RatingCard level={personaLevel(persona)} size="lg" />
     </div>
   );
 }
@@ -57,43 +53,5 @@ export function FatigueMeter({ value }: { value: number }) {
       </span>
       <span className="val">{Math.round(value)}</span>
     </div>
-  );
-}
-
-export function LeagueTable({ season, clubs, highlightId }: { season: Season; clubs: Record<string, Club>; highlightId: string }) {
-  const rows = sortTable(season.table, clubs);
-  const n = rows.length;
-  return (
-    <table className="league">
-      <thead>
-        <tr>
-          <th>{tx.tableCols.pos}</th>
-          <th className="club">{tx.tableCols.club}</th>
-          <th>{tx.tableCols.p}</th>
-          <th>{tx.tableCols.gd}</th>
-          <th>{tx.tableCols.pts}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => {
-          const zone =
-            season.tier > 1 && i < C.PROMOTION_SPOTS ? 'up' : season.tier < 4 && i >= n - C.RELEGATION_SPOTS ? 'down' : '';
-          return (
-            <tr key={r.clubId} className={`${zone} ${r.clubId === highlightId ? 'me' : ''}`}>
-              <td>{i + 1}</td>
-              <td className="club">
-                <Crest club={clubs[r.clubId]} size={16} />
-                {clubs[r.clubId].name}
-              </td>
-              <td>{r.played}</td>
-              <td>{r.gf - r.ga > 0 ? `+${r.gf - r.ga}` : r.gf - r.ga}</td>
-              <td>
-                <strong>{r.points}</strong>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
   );
 }

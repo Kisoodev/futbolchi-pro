@@ -156,7 +156,7 @@ export const en: Messages = {
   menuPrice: (amount) => `Create a new footballer — ${amount}`,
   menuLoadGame: 'Load game',
   menuContinue: "Continue",
-  menuLoadGameOf: (name, season, week) => `${name} · Season ${season}, week ${week}`,
+  menuLoadGameOf: (name, season, week) => `${name} · Season ${season}, round ${week}`,
   menuLoadGameSummary: (name, season) => `${name} · Season ${season} finished`,
   menuNoSave: 'No saved game',
   menuInfo: 'Information',
@@ -228,7 +228,7 @@ export const en: Messages = {
   serverDown: 'No connection to the server. Please try again in a moment.',
 
   // Week / training
-  seasonWeek: (season, week, total) => `Season ${season} · Week ${week}/${total}`,
+  seasonWeek: (season, week, total) => `Season ${season} · Round ${week}/${total}`,
   ovr: 'Overall',
   age: (n) => `${n} years old`,
   fatigue: 'Fatigue',
@@ -269,7 +269,7 @@ export const en: Messages = {
   careerLine: (apps, goals, assists) => `${s(apps, 'match', 'matches')} · ${s(goals, 'goal', 'goals')} · ${s(assists, 'assist', 'assists')}`,
 
   // Match
-  matchTitle: (week) => `Week ${week} match`,
+  matchTitle: (week) => `Round ${week} match`,
   roles: {
     start: 'In the starting XI',
     sub: 'Came off the bench',

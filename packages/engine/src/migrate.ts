@@ -63,6 +63,7 @@ function nameSquads(state: GameState): GameState {
 }
 
 export function migrateGame(state: GameState): GameState {
+  // loading never rewrites a save's matches; old seasons are compacted only when a new season starts (season.ts)
   if (state.version === 2) return nameSquads(state);
   const clubs: Record<string, Club> = {};
   for (const old of Object.values(state.clubs)) {

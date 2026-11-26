@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { playMatchDay, startNextSeason, trainDay, type GameState, type PersonaOrder, type TrainingId } from '@futbolchi/engine';
+import { answerWindow, openSeason, playMatchDay, startNextSeason, trainDay, type GameState, type PersonaOrder, type TrainingId } from '@futbolchi/engine';
 import { GrowthReveal, type GrowthData } from './components/GrowthReveal';
 import { AccountBadge } from './components/AccountBadge';
 import { tx, useLang } from './i18n';
@@ -299,6 +299,8 @@ export function App() {
                 });
               }}
               coachHold={!!growth}
+              onOpenSeason={() => update(openSeason(game))}
+              onWindow={(clubId) => update(answerWindow(game, clubId))}
               onPlayMatch={() => {
                 const r = runMatchDay(game, []);
                 setMatchRun({ base: game, orders: [] });

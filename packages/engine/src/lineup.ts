@@ -52,8 +52,11 @@ function fitScore(p: NpcPlayer, slot: SlotId): number {
 const toLineup = (p: NpcPlayer, slot?: SlotId): LineupPlayer => ({ id: p.id, name: p.name, position: p.position, ovr: p.ovr, slot, characterKey: p.characterKey });
 
 export interface LineupOptions {
-  /** The persona, when this is their club (null for other clubs). */
-  persona?: Pick<Persona, 'id' | 'name' | 'position' | 'injuryWeeksLeft'> & { ovr: number };
+  /**
+   * The persona, when this is their club (null for other clubs). `bench`: the
+   * coach leaves them out of the XI this week (a rotation or backup player).
+   */
+  persona?: Pick<Persona, 'id' | 'name' | 'position' | 'injuryWeeksLeft'> & { ovr: number; bench?: boolean };
   /** NPC ids that cannot play (injured). */
   unavailable?: string[];
   seed: number;
@@ -72,7 +75,8 @@ export function pickLineup(club: Club, opts: LineupOptions): MatchLineup {
 
   // the persona
   const persona = opts.persona && opts.persona.injuryWeeksLeft === 0 ? opts.persona : null;
-  if (persona) {
+  const personaBench = persona?.bench ? persona : null;
+  if (persona && !personaBench) {
     const slot = PERSONA_SLOT[persona.position];
     taken.set(slot, { id: persona.id, name: persona.name, position: persona.position, ovr: persona.ovr, slot, persona: true });
   }
@@ -115,7 +119,19 @@ export function pickLineup(club: Club, opts: LineupOptions): MatchLineup {
     bench.push(p);
   }
   const starters = (['GK', 'LB', 'LCB', 'RCB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'ST', 'RW'] as SlotId[]).map((s) => taken.get(s)).filter((x): x is LineupPlayer => !!x);
-  return { starters, bench: bench.map((p) => toLineup(p)), ...(club.style ? { style: club.style } : {}) };
+  const benchLine = bench.map((p) => toLineup(p));
+  if (personaBench) {
+    // a persona left out of the XI sits first on the bench; the bench stays BENCH_SIZE long
+    // (the last outfield player makes room, never the reserve goalkeeper or a core character)
+    benchLine.unshift({ id: personaBench.id, name: personaBench.name, position: personaBench.position, ovr: personaBench.ovr, persona: true });
+    while (benchLine.length > BENCH_SIZE) {
+      let i = benchLine.length - 1;
+      while (i > 0 && (benchLine[i].position === 'GK' || bench.some((p) => p.id === benchLine[i].id && isCore(p)))) i--;
+      if (i <= 0) break;
+      benchLine.splice(i, 1);
+    }
+  }
+  return { starters, bench: benchLine, ...(club.style ? { style: club.style } : {}) };
 }
 
 export { isCore };

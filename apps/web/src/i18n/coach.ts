@@ -67,9 +67,9 @@ const uz: CoachTexts = {
       { text: () => "O'yin tugagach reytinging chiqadi (1–10). 7 dan yuqori — zo'r o'yin. Keyin shu tugma bilan keyingi haftaga o't.", target: ['.match-foot button'] },
     ],
     summary: [
-      { text: () => 'Mavsum tugadi! Bu yerda natijalaring: o\'yinlar, gollar, assistlar va o\'rtacha reyting.', target: ['.tiles'] },
-      { text: () => "Kuchliroq klub taklif qilsa, shu yerda chiqadi. Yuqori ligada raqiblar kuchliroq, lekin o'sish ham tezroq.", target: ['.transfer'] },
-      { text: () => "Tayyor bo'lsang — keyingi mavsumga! Men yoningdaman.", target: ['.panel-foot .primary'] },
+      { text: () => "Mavsum tugadi! Avval jamoangiz natijasi: nechanchi o'rin, ochkolar va yakuniy jadval. 1–2-o'rin — yuqori ligaga yo'llanma.", target: ['.result-hero'] },
+      { text: () => "To'rt bo'lim bor: Jamoa, Siz (mavsumdagi statistikangiz), Liga (to'purarlar va mukofotlar) va Transfer (klublar takliflari).", target: ['.end-steps'] },
+      { text: () => "Bo'limlarni ko'rib chiq, keyin yangi mavsumga! Men yoningdaman.", target: ['.end-foot .primary'] },
     ],
   },
 };
@@ -105,9 +105,9 @@ const en: CoachTexts = {
       { text: () => 'When it ends you get a rating (1–10). Above 7 is a great game. Then use this button to go to the next week.', target: ['.match-foot button'] },
     ],
     summary: [
-      { text: () => 'The season is over! Here are your numbers: games, goals, assists and average rating.', target: ['.tiles'] },
-      { text: () => 'If a stronger club makes an offer, it shows here. Rivals are tougher in a higher league, but you grow faster too.', target: ['.transfer'] },
-      { text: () => "When you're ready — on to the next season! I'm with you.", target: ['.panel-foot .primary'] },
+      { text: () => 'The season is over! First, your team: its place, its points and the final table. The top two go up a league.', target: ['.result-hero'] },
+      { text: () => 'There are four parts: Team, You (your season in numbers), League (top scorers and awards) and Transfers (offers from clubs).', target: ['.end-steps'] },
+      { text: () => "Look through them, then on to the new season! I'm with you.", target: ['.end-foot .primary'] },
     ],
   },
 };
@@ -143,9 +143,9 @@ const ru: CoachTexts = {
       { text: () => 'После матча появится твоя оценка (1–10). Выше 7 — отличная игра. Потом этой кнопкой переходи к следующей неделе.', target: ['.match-foot button'] },
     ],
     summary: [
-      { text: () => 'Сезон окончен! Здесь твои цифры: матчи, голы, передачи и средняя оценка.', target: ['.tiles'] },
-      { text: () => 'Если сильный клуб сделает предложение, оно появится здесь. В лиге выше соперники сильнее, но и рост быстрее.', target: ['.transfer'] },
-      { text: ({ g }) => `${g === 'female' ? 'Готова' : 'Готов'} — вперёд, в новый сезон! Я рядом.`, target: ['.panel-foot .primary'] },
+      { text: () => 'Сезон окончен! Сначала итог команды: место, очки и итоговая таблица. Первые два места — путёвка в лигу выше.', target: ['.result-hero'] },
+      { text: () => 'Здесь четыре раздела: Команда, Вы (ваш сезон в цифрах), Лига (бомбардиры и награды) и Трансферы (предложения клубов).', target: ['.end-steps'] },
+      { text: () => 'Посмотри разделы — и вперёд, в новый сезон! Я рядом.', target: ['.end-foot .primary'] },
     ],
   },
 };

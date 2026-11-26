@@ -36,18 +36,18 @@ Source of truth in code: `packages/engine/src/academyLeague.ts` (`ACADEMY_CLUBS`
 
 ## The title race
 
-The goal of the academy years: **win the league and pass Odil** — possible, but it takes work.
+The goal of the academy years: **finish in the top two (promotion) and pass Odil** — possible, but it takes work. The whole season system (every league's table, promotion and relegation, transfer windows) is in `docs/SEASON.md`.
 
 - Clairmont is the favourite. Etiqod starts mid-table (57).
-- **The team grows with training** (`packages/engine/src/teamGrowth.ts`): every week each teammate may gain +1 OVR — 3% a week, 13% in a week the persona really trained (anything but rest). Teammates stay inside the academy range (62 at most).
+- **The team grows with training** (`packages/engine/src/teamGrowth.ts`): every week each teammate may gain +1 OVR — 3% a week, 17% in a week the persona really trained (anything but rest). Teammates stay inside the league's range (62 at most in the academy).
 - **The persona grows faster** than the teammates (XP from training and matches, PROGRESSION_SYSTEM.md), and their own attributes play in every match.
 - **Odil grows too** (10% a week, up to 66), so passing him is a race, not a formality.
 
-Measured with `npx tsx packages/engine/scripts/season-sim.ts 40 W smart` / `... lazy` (first season, winger):
+Measured with `npx tsx packages/engine/scripts/season-sim.ts 100 W smart` / `... lazy` (first season, winger, 100 worlds):
 
-| Player | Champion: Etiqod | Champion: Clairmont | Etiqod average finish | Persona OVR | Odil OVR | Ahead of Odil at season end |
-|---|---|---|---|---|---|---|
-| Trains every week (sensible choices) | 28% | 28% | 3.9th | 52 → 63.7 | 62 → 64.4 | 30% (around week 29) |
-| Rests whenever possible | 10% | 30% | 5.3rd | 52 → 60.5 | 62 → 64.2 | 0% |
+| Player | Champion: Etiqod | Top two (promotion) | Champion: Clairmont | Etiqod average finish | Persona OVR | Odil OVR | Ahead of Odil at season end |
+|---|---|---|---|---|---|---|---|
+| Trains every week (sensible choices) | 18% | 39% | 27% | 4.5th | 52 → 63.6 | 62 → 64.6 | 19% (around week 28) |
+| Rests whenever possible | 9% | 18% | 26% | 6.2th | 52 → 60.5 | 62 → 64.3 | 0% |
 
-A champion goes up to the 2-liga; otherwise the team (grown) tries again next season, when passing Odil becomes likely.
+Worlds differ (every career draws its own squads): over random worlds (`scripts/career-sim.ts 100 1 loyal W 5000000`) a hard-working player goes up in about a third of first seasons. Otherwise the team (grown) tries again next season — about half go up then — when passing Odil becomes likely. The whole road is measured in `docs/SEASON.md` §6.

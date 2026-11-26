@@ -384,6 +384,8 @@ interface Line {
 }
 
 const other = (s: Side): Side => (s === 'home' ? 'away' : 'home');
+/** The persona's own slot (same as PERSONA_SLOT in lineup.ts; kept here to avoid an import cycle). */
+const PERSONA_SLOT_OF: Record<Position, SlotId> = { GK: 'GK', CB: 'LCB', FB: 'LB', CDM: 'CDM', CM: 'CM', CAM: 'CAM', W: 'RW', ST: 'ST' };
 const emptyTeamStats = (): TeamMatchStats => ({ goals: 0, shots: 0, onTarget: 0, passes: 0, passesDone: 0, dribbles: 0, dribblesWon: 0, corners: 0, fouls: 0, yellows: 0, reds: 0, tackles: 0, possession: 0, penalties: 0 });
 
 function blankPersonaStats(role: import('../types').PersonaRole): PersonaMatchStats {
@@ -419,7 +421,8 @@ export function runMatch(input: SimInput): SimResult {
       pitch[side].set(p.slot, { p, side, from: 0, to: null, keep, hurtAt: !p.persona && rng.chance(C.NPC_INJURY_CHANCE) ? rng.int(8, 88) : null });
       lineOf(p, side, 0);
     }
-    bench[side] = lu.bench.map((lp) => toSimPlayer(lp));
+    // a persona left out of the XI waits on the bench with their own attributes
+    bench[side] = lu.bench.map((lp) => toSimPlayer(lp, lp.persona ? personaAttrsStats : undefined));
   }
   const allStarters = [...input.lineups.home.starters, ...input.lineups.away.starters];
   const matchLevel = allStarters.reduce((s, p) => s + p.ovr, 0) / Math.max(1, allStarters.length);
@@ -551,10 +554,10 @@ export function runMatch(input: SimInput): SimResult {
     }
     return best;
   };
-  const swap = (out: Entry, minute: number, prefer?: Position[], injured = false): boolean => {
+  const swap = (out: Entry, minute: number, prefer?: Position[], injured = false, chosen?: SimPlayer): boolean => {
     const side = out.side;
     if (subsUsed[side] >= MC.subs.max) return false;
-    const inP = replacement(side, out.p.slot, prefer);
+    const inP = chosen ?? replacement(side, out.p.slot, prefer);
     if (!inP) return false;
     subsUsed[side]++;
     bench[side] = bench[side].filter((b) => b !== inP);
@@ -569,8 +572,8 @@ export function runMatch(input: SimInput): SimResult {
       minute,
       type: 'substitution',
       team: side,
-      actor: out.p.persona ? 'persona' : actorFor(side, false),
-      detail: { out: out.p.name, in: fresh.name, ...(out.p.persona ? { personaIn: false } : {}) },
+      actor: out.p.persona || fresh.persona ? 'persona' : actorFor(side, false),
+      detail: { out: out.p.name, in: fresh.name, ...(out.p.persona ? { personaIn: false } : fresh.persona ? { personaIn: true } : {}) },
       path: [{ x: 50, y: 100 }],
       seq,
     });
@@ -579,8 +582,26 @@ export function runMatch(input: SimInput): SimResult {
   };
   const windowsDone: Record<Side, Set<number>> = { home: new Set(), away: new Set() };
   let personaGone = false;
+  // a persona who starts on the bench (role 'sub') comes on in the second half, in their own slot
+  // (its own random stream, so matches where the persona starts are not touched)
+  let personaOnAt =
+    persona && persona.role === 'sub' && bench[persona.side].some((b) => b.persona)
+      ? createRng(hashSeed(input.seed, 'persona-on')).int(C.PERSONA_SUB_ON_MIN, C.PERSONA_SUB_ON_MAX)
+      : null;
   const coach = () => {
     const minute = minuteNow();
+    if (persona && personaOnAt !== null && minute >= personaOnAt) {
+      personaOnAt = null;
+      const inP = bench[persona.side].find((b) => b.persona);
+      const slot = PERSONA_SLOT_OF[persona.position];
+      // the player in the persona's own slot makes way — or, if he just came on, a tired starter whose slot suits the persona
+      const outfield = players(persona.side).filter((e) => !e.keep && !e.p.persona && e.p.slot !== 'GK');
+      const out =
+        outfield.find((e) => e.p.slot === slot && e.from === 0) ??
+        outfield.filter((e) => e.from === 0 && (REPLACE[e.p.slot] ?? []).includes(persona.position)).sort((a, b) => a.p.ovr - b.p.ovr)[0] ??
+        outfield.find((e) => e.p.slot === slot);
+      if (inP && out && slot !== 'GK') swap(out, minute, undefined, false, inP);
+    }
     // the persona leaves tired or hurt
     const me = personaEntry();
     if (me && !personaGone && personaOffAt !== null && minute >= personaOffAt) {

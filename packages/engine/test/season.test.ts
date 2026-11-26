@@ -98,8 +98,9 @@ describe('season loop', () => {
       if (season.outcome === 'promoted') expect(tierNow).toBe(season.tier - 1);
       else if (season.outcome === 'relegated') expect(tierNow).toBe(season.tier + 1);
       else expect(tierNow).toBe(season.tier);
-      if (season.finalPosition === 1) expect(season.outcome).toBe('promoted');
-      else if (season.outcome === 'promoted') throw new Error('only the champion goes up');
+      // the top two go up (docs/SEASON.md)
+      if (season.finalPosition! <= C.PROMOTION_SPOTS) expect(season.outcome).toBe('promoted');
+      else if (season.outcome === 'promoted') throw new Error('only the top two go up');
     }
   }, 60_000);
 
@@ -113,7 +114,7 @@ describe('season loop', () => {
     expect(currentSeason(next).week).toBe(1);
   });
 
-  it('a standout season produces transfer offers one tier up', () => {
+  it('a standout season brings offers from stronger clubs, each with a squad role', () => {
     let s = playSeason(start(11));
     const season = currentSeason(s);
     // Force a brilliant season for the persona.
@@ -133,11 +134,18 @@ describe('season loop', () => {
     // Re-run finalize on the original club tiers.
     const orig = start(11);
     s = finalizeSeason({ ...boosted, clubs: orig.clubs });
-    expect(s.transferOffers.length).toBe(PROGRESSION_CONFIG.OFFERS);
-    const newTier = s.clubs[s.persona.clubId].tier;
-    for (const o of s.transferOffers) expect(s.clubs[o.clubId].tier).toBe(newTier - 1);
-    const moved = startNextSeason(s, s.transferOffers[0].clubId);
-    expect(moved.persona.clubId).toBe(s.transferOffers[0].clubId);
+    expect(s.transferOffers.length).toBe(3);
+    const myTier = s.clubs[s.persona.clubId].tier;
+    // great form: the strongest club within reach calls, from a stronger league
+    expect(s.transferOffers.some((o) => o.level === 'up' && s.clubs[o.clubId].tier < myTier)).toBe(true);
+    for (const o of s.transferOffers) {
+      expect(['key', 'rotation', 'backup']).toContain(o.role);
+      expect(o.blocked).toBeUndefined();
+    }
+    const offer = s.transferOffers[0];
+    const moved = startNextSeason(s, offer.clubId);
+    expect(moved.persona.clubId).toBe(offer.clubId);
+    expect(moved.persona.squadRole).toBe(offer.role);
     expect(currentSeason(moved).clubIds).toContain(moved.persona.clubId);
   });
 

@@ -205,7 +205,7 @@ export const uz = {
   menuPrice: (amount: string) => `Yangi futbolchi yaratish — ${amount}`,
   menuLoadGame: "O'yinni yuklash",
   menuContinue: "Davom ettirish",
-  menuLoadGameOf: (name: string, season: number, week: number) => `${name} · ${season}-mavsum, ${week}-hafta`,
+  menuLoadGameOf: (name: string, season: number, week: number) => `${name} · ${season}-mavsum, ${week}-tur`,
   menuLoadGameSummary: (name: string, season: number) => `${name} · ${season}-mavsum yakunlandi`,
   menuNoSave: "Saqlangan o'yin yo'q",
   menuInfo: "Ma'lumot",
@@ -276,7 +276,7 @@ export const uz = {
   serverDown: "Server bilan aloqa yo'q. Birozdan so'ng qayta urinib ko'ring.",
 
   // Week / training
-  seasonWeek: (season: number, week: number, total: number) => `${season}-mavsum · ${week}/${total}-hafta`,
+  seasonWeek: (season: number, week: number, total: number) => `${season}-mavsum · ${week}/${total}-tur`,
   ovr: 'Umumiy reyting',
   age: (n: number) => `${n} yosh`,
   fatigue: 'Charchoq',
@@ -317,7 +317,7 @@ export const uz = {
   careerLine: (apps: number, goals: number, assists: number) => `${apps} o'yin · ${goals} gol · ${assists} golli pas`,
 
   // Match
-  matchTitle: (week: number) => `${week}-hafta o'yini`,
+  matchTitle: (week: number) => `${week}-tur o'yini`,
   roles: {
     start: 'Asosiy tarkibda',
     sub: "Zaxiradan chiqdi",

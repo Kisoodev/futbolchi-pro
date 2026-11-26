@@ -156,11 +156,12 @@ successChance = clamp( sigmoid( (hujumchi_atributi − himoyachi_atributi) / 10 
 - Ligadagi jamoalar o'zaro kuchi ham farq qiladi: kuchli jamoalar ±2 OVR yuqoriroq.
 - NPC lar har mavsum oxirida −2…+3 OVR o'zgaradi (yoshlar o'sadi, keksalar tushadi), lekin tier diapazonidan chiqmaydi.
 
-### 7.3. Ligaga ko'tarilish (promotion)
+### 7.3. Ligaga ko'tarilish (promotion) va transferlar
 
-Persanajga yuqori ligadagi klubdan **taklif** keladi, agar:
-- OVR ≥ keyingi tier "oddiy" minimumi + 2 (masalan, 2-liga uchun ≥ 62), **va**
-- So'nggi 10 o'yindagi o'rtacha `matchRating` ≥ 6.8.
+*Yangilangan: to'liq tizim `docs/SEASON.md` da.*
+
+- **Jamoa bilan:** har ligada 1–2-o'rinni egallagan jamoa yuqori ligaga ko'tariladi, yuqori ligadagi oxirgi 2 jamoa tushadi (Akademiya → 2-liga → 1-liga).
+- **Transfer bilan:** qishki (15-turdan keyin) va yozgi transfer oynalarida klublar persanajning "bozor darajasi"ga qarab taklif yuboradi: OVR + forma (so'nggi 12 o'yin o'rtacha reytingi) + jamoa yuqorida bo'lsa bonus. Yaxshi forma — kuchliroq (ko'pincha yuqori ligadagi) klublar, yomon forma — kuchsizroq klublar. Har taklifda tarkibdagi rol bor (asosiy / rotatsiya / zaxira); qishda klubingiz ba'zan rozi bo'lmaydi.
 
 ### 7.4. "O'z ligasidan o'sib ketish" jarimasi (`overlevelMod`)
 

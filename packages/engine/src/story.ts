@@ -85,6 +85,7 @@ export function seasonStoryEn(f: SeasonFacts): string {
     parts.push(`Your best game: against ${f.best.opponentName}, rated ${f.best.rating.toFixed(1)}${g}.`);
   }
   if (f.injuries > 0) parts.push(`An injury kept you out for ${f.injuryWeeks} ${enPlural(f.injuryWeeks, 'week', 'weeks')}, but you came back.`);
+  if (f.moved) parts.push(`In the winter window you moved from ${f.moved.from} to ${f.moved.to}.`);
 
   if (f.finalPosition === 1 && f.outcome === 'promoted') parts.push(`${f.clubName} won the ${tier} and were promoted to the ${next}!`);
   else if (f.finalPosition === 1) parts.push(`${f.clubName} won the ${tier}!`);
@@ -129,6 +130,7 @@ export function seasonStoryRu(f: SeasonFacts): string {
   }
   if (f.injuries > 0)
     parts.push(`Травма вывела вас из строя на ${f.injuryWeeks} ${ruPlural(f.injuryWeeks, 'неделю', 'недели', 'недель')}, но вы вернулись.`);
+  if (f.moved) parts.push(`В зимнее трансферное окно вы перешли из «${f.moved.from}» в «${f.moved.to}».`);
 
   if (f.finalPosition === 1 && f.outcome === 'promoted') parts.push(`«${f.clubName}» стал чемпионом ${ruIn(tier.prep)} и поднялся ${ruIn(next.acc)}!`);
   else if (f.finalPosition === 1) parts.push(`«${f.clubName}» стал чемпионом ${ruIn(tier.prep)}!`);
@@ -174,7 +176,10 @@ export interface SeasonFacts {
   injuryWeeks: number;
   outcome: SeasonOutcome;
   finalPosition: number;
+  /** A stronger club bid in the summer window. */
   transferOffered: boolean;
+  /** A winter transfer this season (club names). */
+  moved?: { from: string; to: string };
 }
 
 export function seasonFacts(state: GameState, seasonId: string): SeasonFacts {
@@ -226,7 +231,10 @@ export function seasonFacts(state: GameState, seasonId: string): SeasonFacts {
     injuryWeeks,
     outcome: season.outcome ?? 'stayed',
     finalPosition: season.finalPosition ?? 0,
-    transferOffered: state.transferOffers.length > 0 && season.id === state.seasons[state.seasons.length - 1].id,
+    transferOffered: state.transferOffers.some((o) => (o.level ?? 'up') === 'up') && season.id === state.seasons[state.seasons.length - 1].id,
+    ...(season.moves?.length
+      ? { moved: { from: state.clubs[season.moves[0].from]?.name ?? season.moves[0].from, to: state.clubs[season.moves[season.moves.length - 1].to]?.name ?? '' } }
+      : {}),
   };
 }
 
@@ -254,6 +262,7 @@ export function seasonStoryUz(f: SeasonFacts): string {
   }
 
   if (f.injuries > 0) parts.push(`Jarohat sizni ${f.injuryWeeks} hafta safdan chiqardi, lekin siz qaytdingiz.`);
+  if (f.moved) parts.push(`Qishki transfer oynasida ${f.moved.from}dan ${f.moved.to}ga o'tdingiz.`);
 
   if (f.finalPosition === 1 && f.outcome === 'promoted') {
     parts.push(`${f.clubName} ${f.tierName} chempioni bo'lib, ${f.nextTierName}ga ko'tarildi!`);

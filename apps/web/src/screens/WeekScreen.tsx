@@ -5,6 +5,7 @@ import {
   nextLineup,
   currentSeason,
   dayOf,
+  roundMonth,
   getTrainingOption,
   personaLevel,
   personaView,
@@ -16,7 +17,11 @@ import {
   type TrainingId,
 } from '@futbolchi/engine';
 import { lang, tx } from '../i18n';
-import { FatigueMeter, LeagueTable, PersonaHeader, StatBars } from '../components/common';
+import { FatigueMeter, PersonaHeader, StatBars } from '../components/common';
+import { LeagueBoard } from '../components/LeagueBoard';
+import { seasonTexts } from '../i18n/season';
+import { SeasonStart } from './SeasonStart';
+import { WinterWindow } from './WinterWindow';
 import { Avatar } from '../art/Avatar';
 import { CoachGuide } from '../coach/CoachGuide';
 import { progressTexts } from '../i18n/progress';
@@ -24,6 +29,7 @@ import { RatingCard } from '../components/RatingCard';
 import { LeaguePath } from '../components/LeaguePath';
 import { LineupBoard } from '../components/LineupBoard';
 import { Crest } from '../components/Crest';
+import { shortClubName } from '../components/names';
 
 interface Props {
   state: GameState;
@@ -31,6 +37,10 @@ interface Props {
   onTrain: (option: TrainingId) => void;
   /** Day 2: play the match. */
   onPlayMatch: () => void;
+  /** The season-start banner was read. */
+  onOpenSeason: () => void;
+  /** The answer to the winter transfer window: a club to move to, or null to stay. */
+  onWindow: (clubId: string | null) => void;
   /** The coach waits while another sheet is open. */
   coachHold?: boolean;
 }
@@ -67,7 +77,7 @@ function Effects({ id }: { id: TrainingId }) {
 type View = 'me' | 'train' | 'table';
 const VIEW_ICONS: Record<View, string> = { me: '👤', train: '⚽', table: '🏆' };
 
-export function WeekScreen({ state, onTrain, onPlayMatch, coachHold }: Props) {
+export function WeekScreen({ state, onTrain, onPlayMatch, onOpenSeason, onWindow, coachHold }: Props) {
   const [view, setView] = useState<View>('train');
   const season = currentSeason(state);
   const offer = trainingOffer(state);
@@ -76,7 +86,12 @@ export function WeekScreen({ state, onTrain, onPlayMatch, coachHold }: Props) {
   const persona = personaView(state.persona);
   const club = state.clubs[persona.clubId];
   const fx = season.fixtures.find((f) => f.week === season.week && (f.homeId === club.id || f.awayId === club.id));
-  const weekLine = tx.seasonWeek(season.index, season.week, seasonWeeks(season));
+  const st = seasonTexts();
+  const weekLine = st.seasonLine(season.index, season.week, seasonWeeks(season), st.months[roundMonth(season.week)]);
+  // the big moments of a season come first: its start, then the winter break
+  const startBanner = season.week === 1 && dayOf(state) === 'training' && !season.opened;
+  const winter = !!state.window;
+  const role = state.persona.squadRole;
   const fatigue = Math.round(persona.fatigue);
   const fatigueLevel = fatigue >= 70 ? 'high' : fatigue >= 40 ? 'mid' : 'low';
   // Table places and the club's recent form, for the phone home view.
@@ -127,6 +142,11 @@ export function WeekScreen({ state, onTrain, onPlayMatch, coachHold }: Props) {
       <section className={`card persona-card ${view === 'me' ? 'm-on' : ''}`}>
         <p className="eyebrow">{weekLine}</p>
         <PersonaHeader persona={persona} club={club} />
+        {role && (
+          <p className={`role-pill ${role}`} title={st.roleHints[role]}>
+            <b>{st.roles[role]}</b> <span>{st.roleHints[role]}</span>
+          </p>
+        )}
         <FatigueMeter value={persona.fatigue} />
         {persona.injuryWeeksLeft > 0 && <p className="warn">{tx.injured(persona.injuryWeeksLeft)}</p>}
         <StatBars persona={persona} />
@@ -150,7 +170,7 @@ export function WeekScreen({ state, onTrain, onPlayMatch, coachHold }: Props) {
               {[fx.homeId, fx.awayId].map((id, i) => (
                 <span key={id} className={`fixture-team ${id === club.id ? 'me' : ''} ${i ? 'away' : 'home'}`}>
                   <Crest club={state.clubs[id]} size={22} />
-                  <span className="fixture-name">{state.clubs[id].name}</span>
+                  <span className="fixture-name">{shortClubName(state.clubs[id].name)}</span>
                   <small>#{placeOf(id)}</small>
                 </span>
               ))}
@@ -215,8 +235,11 @@ export function WeekScreen({ state, onTrain, onPlayMatch, coachHold }: Props) {
 
       <section className={`card table-card ${view === 'table' ? 'm-on' : ''}`}>
         <h2>{tx.table}</h2>
-        <LeagueTable season={season} clubs={state.clubs} highlightId={club.id} />
+        <LeagueBoard key={`${season.id}-${season.tier}`} season={season} clubs={state.clubs} highlightId={club.id} personaName={persona.name} matches={state.matches} />
       </section>
+
+      {startBanner && <SeasonStart state={state} onStart={onOpenSeason} />}
+      {!startBanner && winter && <WinterWindow state={state} onAnswer={onWindow} />}
 
       {board && (() => {
         const l = nextLineup(state);
@@ -224,7 +247,7 @@ export function WeekScreen({ state, onTrain, onPlayMatch, coachHold }: Props) {
       })()}
 
       {/* First week: the coach explains the screen (once, skippable) */}
-      <CoachGuide key={day} lesson={day === 'training' ? 'week' : 'matchDay'} vars={{ name: persona.name, g: persona.appearance.gender }} onView={setView} hold={coachHold} />
+      <CoachGuide key={day} lesson={day === 'training' ? 'week' : 'matchDay'} vars={{ name: persona.name, g: persona.appearance.gender }} onView={setView} hold={coachHold || startBanner || winter} />
 
       <nav className="m-tabs" aria-label={tx.navMenu}>
         {(['me', 'train', 'table'] as const).map((v) => (

@@ -117,7 +117,16 @@ export interface Persona {
   clubId: string;
   seed: number;
   career: CareerStats;
+  /**
+   * The persona's place in the squad of a club they signed for (docs/SEASON.md).
+   * Missing at the first club: there the persona always starts.
+   */
+  squadRole?: SquadRole;
 }
+
+/** Key player (always starts), rotation (starts about two games in three), backup (mostly from the bench). */
+export const SQUAD_ROLES = ['key', 'rotation', 'backup'] as const;
+export type SquadRole = (typeof SQUAD_ROLES)[number];
 
 /** Persona without hidden fields — the only shape UI components should receive. */
 export type PersonaView = Omit<Persona, 'potential'>;
@@ -206,6 +215,56 @@ export interface TrainingChoice {
 
 export type SeasonOutcome = 'promoted' | 'relegated' | 'stayed';
 
+/** One player's numbers in the persona's league this season. */
+export interface SeasonPlayerLine {
+  name: string;
+  clubId: string;
+  apps: number;
+  goals: number;
+  assists: number;
+  /** Sum of match ratings (average = ratingSum / apps). */
+  ratingSum: number;
+  persona?: boolean;
+}
+
+/** A place in a league's top list (top scorers, assists, best average rating). */
+export interface LeagueLeader {
+  id: string;
+  name: string;
+  clubId: string;
+  value: number;
+  apps: number;
+  persona?: boolean;
+}
+
+/** What happened in one league this season. */
+export interface LeagueOutcome {
+  tier: Tier;
+  champion: string;
+  promoted: string[];
+  relegated: string[];
+}
+
+/** Kept when a season ends (the per-player lines are dropped to keep saves small). */
+export interface SeasonAwards {
+  /** The league the leaders were counted in (the persona's league). */
+  tier: Tier;
+  topScorers: LeagueLeader[];
+  topAssists: LeagueLeader[];
+  bestRated: LeagueLeader[];
+  /** The persona's place in each list (0 = did not play). */
+  personaRanks: { goals: number; assists: number; rating: number };
+  /** Every league: champion, who went up and who went down. */
+  leagues: LeagueOutcome[];
+}
+
+/** A transfer during the season (the winter window). */
+export interface SeasonMove {
+  week: number;
+  from: string;
+  to: string;
+}
+
 export interface Season {
   id: string;
   index: number; // 1-based
@@ -227,6 +286,18 @@ export interface Season {
   startOvr?: number;
   /** Average OVR of the persona's squad when the season started (the team grows through it). */
   teamStartOvr?: number;
+  /** The league the season's own fixtures were made for (a winter transfer can change `tier`). */
+  startTier?: Tier;
+  /** Tables of the other leagues: every league plays every week (missing in older saves until the next match day). */
+  others?: Partial<Record<Tier, TableRow[]>>;
+  /** Players of the persona's league this season (dropped for `awards` when the season ends). */
+  players?: Record<string, SeasonPlayerLine>;
+  /** League leaders and every league's outcome, once the season is over. */
+  awards?: SeasonAwards;
+  /** Winter transfers of the persona during this season. */
+  moves?: SeasonMove[];
+  /** The season-start banner has been seen. */
+  opened?: boolean;
 }
 
 export type PersonaRole = 'start' | 'sub' | 'bench' | 'injured';
@@ -375,8 +446,27 @@ export interface MatchPersonaInput {
   orders?: PersonaOrder[];
 }
 
+/** Is the buying club stronger than the persona's club, about the same, or weaker? */
+export type OfferLevel = 'up' | 'same' | 'down';
+/** Why the persona's club refuses a winter offer. */
+export type OfferBlock = 'promotionRace' | 'rival';
+
 export interface TransferOffer {
   clubId: string;
+  /** The place in the squad the club offers (older saves: none, a key player). */
+  role?: SquadRole;
+  level?: OfferLevel;
+  /** Winter only: the persona's club does not let them go. */
+  blocked?: OfferBlock;
+}
+
+/** The winter transfer window, open between the two halves of the season. */
+export interface TransferWindow {
+  kind: 'winter';
+  seasonIndex: number;
+  offers: TransferOffer[];
+  /** The persona's squad role before the coach's mid-season review (only when it changed). */
+  roleBefore?: SquadRole;
 }
 
 export type GamePhase = 'training' | 'seasonSummary';
@@ -423,7 +513,10 @@ export interface GameState {
   /** Only matches involving the persona's club are stored (with events). */
   matches: Record<string, Match>;
   phase: GamePhase;
+  /** Offers of the summer window (the season summary). */
   transferOffers: TransferOffer[];
+  /** The winter window, open after the first half until the persona answers it. */
+  window?: TransferWindow | null;
   /** Today's day of the week; missing in older saves (= training). */
   day?: WeekDay;
   /** Extra injury risk from this week's training, used on match day. */

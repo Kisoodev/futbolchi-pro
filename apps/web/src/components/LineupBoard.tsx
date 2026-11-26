@@ -56,8 +56,8 @@ export function LineupBoard({ lineup, onClose }: { lineup: MatchLineup; onClose:
         <h3>{t.lineupBench}</h3>
         <ul className="lineup-bench">
           {lineup.bench.map((p) => (
-            <li key={p.id} className={mark(p.characterKey)}>
-              {p.name} <small>{p.position} · {p.ovr}</small>
+            <li key={p.id} className={p.persona ? 'me' : mark(p.characterKey)}>
+              {p.persona ? `⭐ ${p.name}` : p.name} <small>{p.position} · {p.ovr}</small>
             </li>
           ))}
         </ul>

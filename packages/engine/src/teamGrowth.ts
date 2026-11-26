@@ -18,7 +18,7 @@ export const TEAM_GROWTH = {
   /** Weekly chance that a teammate gains +1 OVR. */
   base: 0.03,
   /** Extra chance in a week the persona trained (not rest). */
-  trained: 0.1,
+  trained: 0.14,
   /** Odil's weekly chance of +1. */
   odil: 0.1,
   /** How far above the tier's usual top Odil may grow. */
