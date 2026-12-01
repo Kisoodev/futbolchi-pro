@@ -24,6 +24,10 @@ export interface GrowthData {
   account: Account | undefined;
   benched?: boolean;
   rested?: boolean;
+  /** Match only: the match, and the club's table place before and after it. */
+  matchId?: string;
+  placeBefore?: number;
+  placeAfter?: number;
 }
 
 const ease = (u: number) => 1 - Math.pow(1 - u, 3);

@@ -1,8 +1,27 @@
 import { LANG_LABELS, LANGS, setLang, tx, useLang } from '../i18n';
+import { uiTexts } from '../i18n/ui';
 
-/** UZ / EN / RU switch, top-right on every screen. Switching is instant. */
-export function LangSwitch({ floating = false }: { floating?: boolean }) {
+/**
+ * UZ / EN / RU switch. Switching is instant. `compact`: one button that shows
+ * the current language and moves to the next one (home page top bar).
+ */
+export function LangSwitch({ floating = false, compact = false }: { floating?: boolean; compact?: boolean }) {
   const current = useLang();
+  if (compact) {
+    const next = LANGS[(LANGS.indexOf(current) + 1) % LANGS.length];
+    return (
+      <button
+        type="button"
+        className="lang-cycle"
+        lang={current}
+        title={`${uiTexts().langButton}: ${LANG_LABELS[next].name}`}
+        aria-label={`${uiTexts().langButton} (${LANG_LABELS[current].name} → ${LANG_LABELS[next].name})`}
+        onClick={() => setLang(next)}
+      >
+        {LANG_LABELS[current].short}
+      </button>
+    );
+  }
   return (
     <div className={`lang-switch ${floating ? 'floating' : ''}`} role="group" aria-label={tx.langLabel}>
       {LANGS.map((l) => (

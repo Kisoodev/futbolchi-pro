@@ -3,6 +3,7 @@ import type { GameState, PersonaOrder } from '@futbolchi/engine';
 import { tx } from '../i18n';
 import { PitchReplay } from '../replay/PitchReplay';
 import { CoachGuide } from '../coach/CoachGuide';
+import { IconArrow } from '../components/icons';
 
 interface Props {
   state: GameState;
@@ -18,7 +19,6 @@ export function MatchScreen({ state, matchId, onContinue, orders, onOrders }: Pr
   const [finished, setFinished] = useState(false);
   const onFinished = useCallback(() => setFinished(true), []);
   if (!match) return null;
-  const ps = match.personaStats;
 
   return (
     <div className="screen panel match">
@@ -31,24 +31,10 @@ export function MatchScreen({ state, matchId, onContinue, orders, onOrders }: Pr
         orders={orders}
         onOrders={onOrders}
         onFinished={onFinished}
-        sideTop={
-          <div className="match-head">
-            <p className="eyebrow">{tx.matchTitle(match.week)}</p>
-            {ps && <p className="role">{tx.roles[ps.role]}</p>}
-          </div>
-        }
         sideBottom={
           <div className="match-foot">
-            {finished && ps && ps.rating !== null && (
-              <div className="result">
-                <span className="rating">
-                  {tx.rating}: <strong>{ps.rating.toFixed(1)}</strong>
-                </span>
-                <span className="muted small">{tx.personaLine(ps.minutes, ps.goals, ps.assists)}</span>
-              </div>
-            )}
-            <button className={finished ? 'primary big' : 'big'} onClick={onContinue}>
-              {tx.afterMatch} →
+            <button type="button" className={finished ? 'go-btn' : 'ghost-btn dark'} onClick={onContinue}>
+              {tx.afterMatch} <IconArrow />
             </button>
           </div>
         }

@@ -32,6 +32,8 @@ import { kitStroke, matchKits, paintShirt } from './kits';
 import { buildScenes, liveFrameAt, livePlayers, ownerBefore, pitchAt, rebuildLog, type LivePlayer, type PitchState, type Scene } from './liveScenes';
 import { COLORS, drawPitchBase, PIXEL_FONT, SPEEDS, useFitPitch, type ReplayProps } from './PitchReplay';
 import { Crest } from '../components/Crest';
+import { uiTexts } from '../i18n/ui';
+import { IconPause, IconPlay, IconSkip } from '../components/icons';
 
 const GK_KITS = ['#ffd23f', '#ff7a1a'];
 
@@ -176,8 +178,32 @@ export function LiveReplay({ match, clubs, personaName, personaLook, onFinished,
     const from = Math.min(90, minute + 1);
     onOrders([...orders.filter((o) => o.from < from), { from, effort: now.effort, mentality: now.mentality, confidence: now.confidence, [key]: level }]);
   };
-  const [tab, setTab] = useState<'events' | 'lineups'>('events');
+  const [tab, setTab] = useState<'key' | 'all' | 'lineups'>('key');
   const nameOf = (id: string) => (players.get(id)?.persona ? personaName : players.get(id)?.name ?? '');
+  const u = uiTexts();
+
+  // ---- the persona's own numbers so far
+  const myGoals = visible.filter((e) => e.type === 'goal' && e.actor === 'persona').length;
+  const myAssists = visible.filter((e) => e.type === 'goal' && e.detail?.assistByPersona).length;
+  let myShots = 0;
+  for (let i = 0; i <= upTo && i < log.length; i++) {
+    const a = log[i];
+    if (a.playerId === meId && (a.type === 'SHOOT' || a.type === 'HEADER' || a.type === 'PENALTY')) myShots++;
+  }
+  const ps = match.personaStats;
+  const played = !!ps && ps.minutes > 0;
+  const restart = () => {
+    setT(0);
+    finishedRef.current = false;
+    setPlaying(true);
+  };
+
+  // ---- the feed: the key moments first, the rest one tap away
+  const isKey = (e: (typeof visible)[number]) =>
+    e.type === 'goal' || e.type === 'card' || e.type === 'injury' || e.actor === 'persona' || !!e.detail?.assistByPersona || (e.type === 'substitution' && e.detail?.personaIn !== undefined);
+  const feed = visible.map((e, i) => ({ e, i })).filter(({ e }) => tab !== 'key' || isKey(e));
+  const hidden = visible.length - visible.filter(isKey).length;
+  const half: 1 | 2 = minute > 45 ? 2 : 1;
 
   return (
     <div className="replay live">
@@ -185,34 +211,28 @@ export function LiveReplay({ match, clubs, personaName, personaLook, onFinished,
         <div ref={areaRef} className="pitch-area">
           <div className="pitch-frame" style={frameW ? { width: frameW } : undefined}>
             <div ref={boardRef} className="board">
-              <div className="scoreboard">
-                <span className="team" style={{ borderColor: home.color }}>
-                  <Crest club={home} size={18} /> {home.name}
+              <div className="sb">
+                <span className="sb-team home">
+                  <Crest club={home} size={30} />
+                  <span>{home.name}</span>
                 </span>
-                <span className="score">
-                  {shownScore[0]} : {shownScore[1]}
+                <span className="sb-mid">
+                  <b className="sb-score">
+                    {shownScore[0]}
+                    <i>:</i>
+                    {shownScore[1]}
+                  </b>
+                  <span className="sb-min">{done ? tx.fullTime : `${minute}′ · ${u.half(half)}`}</span>
                 </span>
-                <span className="team" style={{ borderColor: away.color }}>
-                  <Crest club={away} size={18} /> {away.name}
-                </span>
-                <span className="minute">{done ? tx.fullTime : `${minute}'`}</span>
-                <span className="mini-controls">
-                  <button aria-label={playing ? tx.pause : tx.play} title={playing ? tx.pause : tx.play} onClick={() => (done ? (setT(0), (finishedRef.current = false), setPlaying(true)) : setPlaying(!playing))}>
-                    {playing ? '❚❚' : '▶'}
-                  </button>
-                  <button aria-label={tx.speed} title={tx.speed} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}>
-                    {speed}×
-                  </button>
-                  <button aria-label={tx.skip} title={tx.skip} onClick={() => setT(total)} disabled={done}>
-                    ⏭
-                  </button>
+                <span className="sb-team away">
+                  <span>{away.name}</span>
+                  <Crest club={away} size={30} />
                 </span>
               </div>
               <div className="live-stats">
                 <span className="ls-num">{live.possession[0]}%</span>
                 <span className="ls-bar" aria-label={rt.stats.possession}>
-                  <i style={{ width: `${live.possession[0]}%`, background: home.color }} />
-                  <i style={{ width: `${live.possession[1]}%`, background: away.color }} />
+                  <i style={{ width: `${live.possession[0]}%` }} />
                 </span>
                 <span className="ls-num">{live.possession[1]}%</span>
                 <span className="ls-label">
@@ -225,65 +245,104 @@ export function LiveReplay({ match, clubs, personaName, personaLook, onFinished,
               {action && !frame.arrived && !done && <div className="action-line">{actionLine}</div>}
               {current && frame.arrived && !done && (
                 <div className={`caption ${current.actor === 'persona' ? 'me' : ''}`}>
-                  {tx.eventIcons[current.type]} {eventText(current, match, clubs, personaName)}
+                  <b>{current.minute}′</b> {eventText(current, match, clubs, personaName)}
                 </div>
               )}
             </div>
           </div>
         </div>
-        {onOrders && match.personaStats?.role === 'start' && (
-          <div className={`orders ${personaOn && !done ? '' : 'off'}`}>
-            {(['effort', 'mentality', 'confidence'] as const).map((key) => (
-              // one button per order: each tap moves to the next level (low → normal → high → low)
-              <button
-                key={key}
-                className={`order lv${now[key]}`}
-                disabled={!personaOn || done}
-                aria-label={`${rt.orders[key]}: ${rt.orders.levels[key][now[key]]}`}
-                onClick={() => give(key, ((now[key] + 1) % 3) as OrderLevel)}
-              >
-                <span className="order-name">{rt.orders[key]}</span>
-                <span className="order-level">
-                  <i className="order-dots" aria-hidden>
-                    {[0, 1, 2].map((d) => (
-                      <b key={d} className={d <= now[key] ? 'on' : ''} />
-                    ))}
-                  </i>
-                  {rt.orders.levels[key][now[key]]}
-                </span>
-                <small className="order-hint">{personaOn ? rt.orders.hints[key][now[key]] : rt.orders.offPitch}</small>
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="play-controls">
+          <button type="button" onClick={() => (done ? restart() : setPlaying(!playing))}>
+            {playing ? <IconPause /> : <IconPlay size={14} />} {playing ? tx.pause : tx.play}
+          </button>
+          <button type="button" aria-label={`${tx.speed}: ${speed}×`} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}>
+            {tx.speed} {speed}×
+          </button>
+          <button type="button" onClick={() => setT(total)} disabled={done}>
+            <IconSkip /> {tx.skip}
+          </button>
+        </div>
       </div>
       <aside className="replay-side">
         {sideTop}
-        <div className="side-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === 'events'} className={tab === 'events' ? 'on' : ''} onClick={() => setTab('events')}>
-            {rt.tabs.events}
-          </button>
-          <button role="tab" aria-selected={tab === 'lineups'} className={tab === 'lineups' ? 'on' : ''} onClick={() => setTab('lineups')}>
-            {rt.tabs.lineups}
-          </button>
+        <section className="my-game">
+          <p className="eyebrow-s">{played || !ps ? u.yourGame : u.benchGame}</p>
+          <div className="mg-stats">
+            <span>
+              <b className="gold">{done && ps?.rating != null ? ps.rating.toFixed(1) : '–'}</b>
+              <small title={done ? undefined : u.ratingLater}>{u.rating}</small>
+            </span>
+            <span>
+              <b>{myGoals}</b>
+              <small>{u.goals(myGoals).replace(/^\d+\s*/, '')}</small>
+            </span>
+            <span>
+              <b>{myAssists}</b>
+              <small>{u.assists(myAssists).replace(/^\d+\s*/, '')}</small>
+            </span>
+            <span>
+              <b>{myShots}</b>
+              <small>{u.shots}</small>
+            </span>
+          </div>
+          {onOrders && match.personaStats?.role === 'start' && (
+            <div className={`orders ${personaOn && !done ? '' : 'off'}`}>
+              {(['effort', 'mentality', 'confidence'] as const).map((key) => (
+                <div key={key} className="order-row" role="radiogroup" aria-label={rt.orders[key]} title={personaOn ? rt.orders.hints[key][now[key]] : rt.orders.offPitch}>
+                  <span className="order-name">{rt.orders[key]}</span>
+                  <span className="order-seg">
+                    {([0, 1, 2] as OrderLevel[]).map((lv) => (
+                      <button
+                        key={lv}
+                        type="button"
+                        role="radio"
+                        aria-checked={now[key] === lv}
+                        className={now[key] === lv ? 'on' : ''}
+                        disabled={!personaOn || done}
+                        onClick={() => now[key] !== lv && give(key, lv)}
+                      >
+                        {rt.orders.levels[key][lv]}
+                      </button>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+        <div className="feed-head">
+          <div className="side-tabs" role="tablist">
+            {(
+              [
+                ['key', u.important],
+                ['all', u.all],
+                ['lineups', rt.tabs.lineups],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === 'key' && hidden > 0 && <small>{u.hidden(hidden)}</small>}
         </div>
-        {tab === 'events' ? (
+        {tab !== 'lineups' ? (
           <ol className="event-feed">
             {visible.length === 0 && done && <li className="muted">{tx.noEvents}</li>}
-            {visible
-              .map((e, i) => ({ e, i }))
+            {feed
+              .slice()
               .reverse()
               .map(({ e, i }) => (
                 <li
                   key={e.id}
-                  className={e.actor === 'persona' ? 'me' : ''}
+                  className={`${e.actor === 'persona' ? 'me' : ''} ${e.type === 'goal' && (e.actor === 'persona' || e.detail?.assistByPersona) ? 'my-goal' : ''}`}
                   onClick={() => {
                     setT(scenes[i].start);
                     finishedRef.current = false;
                   }}
                 >
-                  <span className="min">{e.minute}'</span>
-                  <span>{tx.eventIcons[e.type]}</span>
+                  <span className="min">{e.minute}′</span>
+                  <span className="ev-icon">{tx.eventIcons[e.type]}</span>
                   <span>{eventText(e, match, clubs, personaName)}</span>
                 </li>
               ))}

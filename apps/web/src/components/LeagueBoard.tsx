@@ -8,6 +8,7 @@ import { constants as C, roundMonth, sortTable, tierName, type Club, type League
 import { lang, tx } from '../i18n';
 import { seasonTexts } from '../i18n/season';
 import { Crest } from './Crest';
+import { uiTexts } from '../i18n/ui';
 
 const BOTTOM: Tier = C.TIERS[C.TIERS.length - 1];
 
@@ -25,12 +26,69 @@ interface TableProps {
   highlightId?: string;
   /** Shows only the rows around these places (season-end banners). */
   only?: number[];
+  /** The week hub: played, goal difference and points only, with the zones named between the rows. */
+  compact?: boolean;
 }
 
-export function LeagueTable({ rows, tier, clubs, highlightId, only }: TableProps) {
+export function LeagueTable({ rows, tier, clubs, highlightId, only, compact }: TableProps) {
   const t = seasonTexts();
   const sorted = sortTable(rows, clubs);
   const n = sorted.length;
+  if (compact) {
+    const u = uiTexts();
+    return (
+      <table className="league compact">
+        <thead>
+          <tr>
+            <th className="pos">{t.cols.pos}</th>
+            <th className="club">{t.cols.club}</th>
+            <th title={t.colTitles.p}>{u.colsShort.p}</th>
+            <th title={t.colTitles.gd}>{u.colsShort.gd}</th>
+            <th className="pts" title={t.colTitles.pts}>{u.colsShort.pts}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.flatMap((r, i) => {
+            const gd = r.gf - r.ga;
+            const club = clubs[r.clubId];
+            const zone = zoneOf(tier, i, n);
+            const out = [];
+            // the relegation zone is named above its first row
+            if (zone === 'down' && zoneOf(tier, i - 1, n) !== 'down')
+              out.push(
+                <tr key="zone-down" className="zone-label zl-down">
+                  <td colSpan={5}>{u.zoneDown}</td>
+                </tr>,
+              );
+            out.push(
+              <tr key={r.clubId} className={`${zone} ${r.clubId === highlightId ? 'me' : ''}`}>
+                <td className="pos">{i + 1}</td>
+                <td className="club">
+                  <span className="club-cell">
+                    {club && <Crest club={club} size={16} />}
+                    <span className="club-name">{club?.name ?? r.clubId}</span>
+                  </span>
+                </td>
+                <td>{r.played}</td>
+                <td>{gd > 0 ? `+${gd}` : gd < 0 ? `−${-gd}` : gd}</td>
+                <td className="pts">
+                  <strong>{r.points}</strong>
+                </td>
+              </tr>,
+            );
+            // the promotion zone is named below its last row
+            if (zone === 'up' && zoneOf(tier, i + 1, n) !== 'up')
+              out.push(
+                <tr key="zone-up" className="zone-label zl-up">
+                  <td colSpan={5}>{u.zoneUp}</td>
+                </tr>,
+              );
+            return out;
+          })}
+        </tbody>
+      </table>
+    );
+  }
   return (
     <table className="league">
       <thead>
@@ -215,8 +273,9 @@ export function FixtureList({ season, clubs, clubId, matches }: { season: Season
 type Tab = 'league' | 'scorers' | 'fixtures';
 
 /**
- * Tabs: the persona's league; the other leagues are shown but locked (the
- * persona does not play there); the persona's fixtures; the top scorers.
+ * Tabs: the persona's league table, the persona's fixtures and the top
+ * scorers. Only the persona's own league is shown: the others are not theirs
+ * to follow.
  */
 export function LeagueBoard({
   season,
@@ -232,29 +291,17 @@ export function LeagueBoard({
   matches?: Record<string, Match>;
 }) {
   const t = seasonTexts();
-  // the nearest leagues first (the one above before the one below)
-  const near = (x: Tier) => Math.abs(x - season.tier) * 10 + x;
-  const others = C.TIERS.filter((x) => x !== season.tier).sort((a, b) => near(a) - near(b));
+  const u = uiTexts();
   const [tab, setTab] = useState<Tab>('league');
+  const tabs: [Tab, string][] = [['league', u.nav.table], ...(matches ? [['fixtures', t.tabFixtures] as [Tab, string]] : []), ['scorers', t.tabScorers]];
   return (
     <div className="league-board">
-      <div className="board-tabs" role="tablist">
-        <button role="tab" title={tierName(season.tier, lang)} aria-selected={tab === 'league'} className={tab === 'league' ? 'on' : ''} onClick={() => setTab('league')}>
-          {t.leagueShort[season.tier]}
-        </button>
-        {others.map((x) => (
-          <button key={x} type="button" className="locked" disabled title={t.leagueLocked(tierName(x, lang))} aria-label={t.leagueLocked(tierName(x, lang))}>
-            🔒 {t.leagueShort[x]}
+      <div className="board-tabs seg" role="tablist" aria-label={tierName(season.tier, lang)}>
+        {tabs.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+            {label}
           </button>
         ))}
-        {matches && (
-          <button role="tab" aria-selected={tab === 'fixtures'} className={tab === 'fixtures' ? 'on' : ''} onClick={() => setTab('fixtures')}>
-            {t.tabFixtures}
-          </button>
-        )}
-        <button role="tab" aria-selected={tab === 'scorers'} className={tab === 'scorers' ? 'on' : ''} onClick={() => setTab('scorers')}>
-          {t.tabScorers}
-        </button>
       </div>
       <div className="board-body">
         {tab === 'fixtures' && matches ? (
@@ -262,10 +309,7 @@ export function LeagueBoard({
         ) : tab === 'scorers' ? (
           <LeadersBoard season={season} clubs={clubs} personaName={personaName} />
         ) : (
-          <>
-            <LeagueTable rows={season.table} tier={season.tier} clubs={clubs} highlightId={highlightId} />
-            <TableLegend tier={season.tier} />
-          </>
+          <LeagueTable rows={season.table} tier={season.tier} clubs={clubs} highlightId={highlightId} compact />
         )}
       </div>
     </div>

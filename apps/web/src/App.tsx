@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { answerWindow, openSeason, playMatchDay, startNextSeason, trainDay, type GameState, type PersonaOrder, type TrainingId } from '@futbolchi/engine';
+import { answerWindow, currentSeason, openSeason, playMatchDay, sortTable, startNextSeason, trainDay, type GameState, type PersonaOrder, type TrainingId } from '@futbolchi/engine';
+import { MatchResult } from './components/MatchResult';
 import { GrowthReveal, type GrowthData } from './components/GrowthReveal';
 import { AccountBadge } from './components/AccountBadge';
 import { tx, useLang } from './i18n';
@@ -21,6 +22,7 @@ import { PixelArt, SkyBackdrop } from './art/PixelArt';
 import { BALL } from './art/sprites';
 import { LangSwitch } from './components/LangSwitch';
 import { SettingsButton } from './components/Settings';
+import { GameBar, type HubView } from './components/GameBar';
 
 /**
  * Flow: loading (counter) → name (first visit only) → menu
@@ -94,12 +96,17 @@ export function App() {
   /** A new career that is created but not paid yet. */
   const [pending, setPending] = useState<GameState | null>(() => loadPending());
   const [route, setRoute] = useState<Route>({ name: 'loading' });
+  /** The week hub's section (phone bottom bar, PC top bar). */
+  const [hubView, setHubView] = useState<HubView>('week');
   /** The growth animation to show (after a training day, or after a match). */
   const [growth, setGrowth] = useState<GrowthData | null>(null);
   /** Match-day growth waits until the match has been watched. */
   const [afterMatch, setAfterMatch] = useState<GrowthData | null>(null);
   /** The state before the match day and the orders given so far (the match is played again when they change). */
   const [matchRun, setMatchRun] = useState<{ base: GameState; orders: PersonaOrder[] } | null>(null);
+
+  /** The persona's club's place in its league table. */
+  const placeIn = (g: GameState) => sortTable(currentSeason(g).table, g.clubs).findIndex((r) => r.clubId === g.persona.clubId) + 1;
 
   /** Plays the match day (again, when the orders change) and keeps the growth to show afterwards. */
   const runMatchDay = (game: GameState, orders: PersonaOrder[]) => {
@@ -123,6 +130,9 @@ export function App() {
       reward: r.reward,
       account: r.state.account,
       benched: !played,
+      matchId: r.matchId,
+      placeBefore: placeIn(game),
+      placeAfter: placeIn(r.state),
     });
     return r;
   };
@@ -282,6 +292,8 @@ export function App() {
           ) : (
             <WeekScreen
               state={game}
+              view={hubView}
+              onView={setHubView}
               onTrain={(opt: TrainingId) => {
                 const r = trainDay(game, opt);
                 update(r.state);
@@ -304,6 +316,7 @@ export function App() {
               onPlayMatch={() => {
                 const r = runMatchDay(game, []);
                 setMatchRun({ base: game, orders: [] });
+                setHubView('week');
                 setRoute({ name: 'match', matchId: r.matchId });
               }}
             />
@@ -325,20 +338,42 @@ export function App() {
       );
   }
 
-  return (
-    <div className="app">
-      <SkyBackdrop />
-      <header className="topbar">
+  const settings = <SettingsButton onReplayIntro={game ? () => setRoute({ name: 'intro' }) : undefined} />;
+  // the new look: a flat page (week, summary, home, payment), a dark one for the match
+  const inGame = route.name === 'game' && !!game;
+  const atHome = route.name === 'menu' || (route.name === 'game' && !game);
+  const look = route.name === 'match' ? 'flat dark' : inGame || route.name === 'pay' ? 'flat' : atHome ? 'flat home' : '';
+  const topbar = inGame ? (
+    <GameBar
+      game={game}
+      view={game.phase === 'seasonSummary' ? undefined : hubView}
+      onView={setHubView}
+      onHome={() => setRoute(home)}
+      settings={settings}
+    />
+  ) : route.name === 'match' || route.name === 'pay' ? null : (
+    <header className="topbar">
         <button className="brand" onClick={() => setRoute(home)}>
           <PixelArt sprite={BALL} scale={2} /> {tx.appName}
         </button>
         <span className="topbar-right">
           {game && !showLangSwitch && <AccountBadge account={game.account} />}
-          {showLangSwitch ? <LangSwitch /> : <SettingsButton onReplayIntro={game ? () => setRoute({ name: 'intro' }) : undefined} />}
+          {showLangSwitch ? <LangSwitch compact={atHome} /> : settings}
+          {showLangSwitch && atHome && game && settings}
         </span>
       </header>
+  );
+
+  return (
+    <div className={`app ${look}`}>
+      {!look && <SkyBackdrop />}
+      {topbar}
       <main>{body}</main>
-      {growth && <GrowthReveal data={growth} onClose={() => setGrowth(null)} />}
+      {growth && growth.kind === 'match' && game && growth.matchId ? (
+        <MatchResult data={growth} state={game} onClose={() => setGrowth(null)} />
+      ) : (
+        growth && <GrowthReveal data={growth} onClose={() => setGrowth(null)} />
+      )}
       {recorder}
     </div>
   );

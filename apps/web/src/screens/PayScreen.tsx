@@ -8,10 +8,8 @@
  * an extra button skips the payment (it grants a free slot, recorded as a
  * 0 so'm receipt). Normal players never see it.
  */
-import { personaLevel, type GameState } from '@futbolchi/engine';
+import type { GameState } from '@futbolchi/engine';
 import { Avatar } from '../art/Avatar';
-import { RatingCard } from '../components/RatingCard';
-import { characterLabel } from '../characters';
 import { progressTexts } from '../i18n/progress';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatMoney, tx } from '../i18n';
@@ -19,6 +17,8 @@ import { adminApi, api, type AppConfig, type RejectReason } from '../state/api';
 import { verifiedAdminToken } from '../state/admin';
 import { getUserId } from '../state/store';
 import { prepareReceipt } from '../state/receiptImage';
+import { uiTexts } from '../i18n/ui';
+import { IconBack, IconCheck, IconCopy, IconTelegram } from '../components/icons';
 
 type Step = 'loading' | 'instructions' | 'review' | 'rejected' | 'error';
 
@@ -32,9 +32,6 @@ interface Props {
   hero?: GameState | null;
   onRestart?: () => void;
 }
-
-/** Which of the 3 stepper dots is active. */
-const STAGE: Record<Step, number> = { loading: 0, error: 0, instructions: 1, rejected: 1, review: 3 };
 
 export function PayScreen({ name, onPaid, onBack, hero, onRestart }: Props) {
   const userId = getUserId();
@@ -173,111 +170,100 @@ export function PayScreen({ name, onPaid, onBack, hero, onRestart }: Props) {
     }
   };
 
-  const stage = STAGE[step];
-  // Direct line to the admin, for when a receipt waits too long.
-  const contact = config?.contact && (
-    <div className="pay-contact">
-      <div>
-        <strong>{tx.payContactTitle}</strong>
-        <span>{tx.payContactText}</span>
-      </div>
-      <a className="tg-btn" href={config.contact} target="_blank" rel="noopener noreferrer">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-          <path fill="currentColor" d="M21.4 4.2 2.9 11.3c-1.2.5-1.2 1.2 0 1.6l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.5-1.5Zm-3.2 3.4-8.6 7.8-.3 3.5-1.6-5 9.9-6.3c.5-.3.9 0 .6 0Z" />
-        </svg>
-        {tx.payContactButton}
-      </a>
-    </div>
-  );
+  const u = uiTexts();
+  const money = amount !== null ? formatMoney(amount) : config ? formatMoney(config.product.amountMinor) : '—';
+  const [moneyNum, ...moneyUnit] = money.split(/\s(?=\D)/);
+  const sent = step === 'review';
+  const picked = !!image;
   const adminSkip = adminToken && step !== 'loading' && (
     <button type="button" className="admin-skip" disabled={skipping} onClick={skip} title={tx.payAdminSkipHint}>
       ★ {tx.payAdminSkip}
     </button>
   );
+  const ask = config?.contact && (
+    <a className="pay-ask" href={config.contact} target="_blank" rel="noopener noreferrer">
+      <IconTelegram size={17} /> {u.payAsk}
+    </a>
+  );
 
   return (
-    <div className="screen panel pay">
-      <header className="panel-head pay-head">
-        <div>
-          <button className="link" onClick={onBack}>← {tx.back}</button>
-          <p className="eyebrow">{tx.payTitle}</p>
-          <h1>{tx.payHello(name)}</h1>
-          {hero && (
-            <div className="pay-hero">
-              <Avatar appearance={hero.persona.appearance} kit={hero.clubs[hero.persona.clubId]?.color ?? '#6CABDD'} scale={1} crop="bust" className="pay-hero-avatar" />
-              <div>
-                <b>
-                  {hero.persona.name} · {hero.persona.position} · <RatingCard level={personaLevel(hero.persona)} size="sm" />
-                </b>
-                <p>
-                  <span className="pay-hero-coach">{characterLabel('coach')}:</span> {pt.paywallCoach}
-                </p>
-                {onRestart && (
-                  <button type="button" className="link pay-hero-restart" onClick={onRestart}>
-                    {pt.paywallRestart}
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-        <ol className="stepper" aria-label={tx.payTitle}>
-          {tx.payStages.map((label, i) => (
-            <li key={label} className={stage > i + 1 ? 'done' : stage === i + 1 ? 'on' : ''}>
-              <b>{stage > i + 1 ? '✓' : i + 1}</b>
-              <span>{label}</span>
-            </li>
-          ))}
-        </ol>
+    <div className="screen pay2">
+      <header className="pay2-bar">
+        <button type="button" className="pay2-back" onClick={onBack} aria-label={tx.back}>
+          <IconBack />
+        </button>
+        <h1 className="px-title">{u.payHeader}</h1>
       </header>
 
-      <div className="panel-body">
-        {step === 'loading' && <p className="muted">{tx.loading}</p>}
+      <div className="pay2-body">
+        <section className="c-card pay2-hero">
+          {hero && (
+            <span className="pay2-face">
+              <Avatar appearance={hero.persona.appearance} kit={hero.clubs[hero.persona.clubId]?.color ?? '#6CABDD'} scale={1.5} className="pc-avatar" />
+            </span>
+          )}
+          <div className="pay2-hero-main">
+            <b>{tx.payHello(name)}</b>
+            <p className="pay2-price">
+              <span>{moneyNum}</span> {moneyUnit.join(' ')} · {u.payOnce}
+            </p>
+            {hero && onRestart && (
+              <button type="button" className="link pay2-restart" onClick={onRestart}>
+                {pt.paywallRestart}
+              </button>
+            )}
+          </div>
+        </section>
 
+        {step === 'loading' && <p className="muted pay2-note">{tx.loading}</p>}
         {step === 'error' && (
-          <>
+          <div className="c-card pay2-note">
             <p className="error">{tx.serverDown}</p>
-            <button className="big" onClick={() => void init()}>{tx.payRetry}</button>
-          </>
+            <button type="button" className="ghost-btn" onClick={() => void init()}>
+              {tx.payRetry}
+            </button>
+          </div>
+        )}
+        {step === 'rejected' && (
+          <div className="pay-alert" role="alert">
+            <strong>{tx.payRejectedTitle}</strong>
+            <span>{reason ? tx.payRejectedNote(tx.payRejectReasons[reason]) : note ? tx.payRejectedNote(note) : tx.payRejectedHint}</span>
+          </div>
         )}
 
-        {(step === 'instructions' || step === 'rejected') && (
-          <>
-            {step === 'rejected' && (
-              <div className="pay-alert" role="alert">
-                <strong>{tx.payRejectedTitle}</strong>
-                <span>{reason ? tx.payRejectedNote(tx.payRejectReasons[reason]) : note ? tx.payRejectedNote(note) : tx.payRejectedHint}</span>
-              </div>
-            )}
-            <div className="pay-grid">
-              <section className="pay-step">
-                <h2><b>1</b> {tx.payStep1}</h2>
-                <div className="amount">
-                  <span>{tx.payAmount}</span>
-                  <strong>{amount !== null ? formatMoney(amount) : '—'}</strong>
-                  <button type="button" className="small-btn" onClick={() => copy('amount')}>
-                    {copied === 'amount' ? tx.payCopied : tx.payCopy}
+        {step !== 'loading' && step !== 'error' && (
+          <ol className="pay2-steps">
+            <li className={`c-card ${picked || sent ? 'done' : 'now'}`}>
+              <p className="ps-title">
+                <span className="ps-num">{picked || sent ? <IconCheck /> : 1}</span>
+                {u.payStep1(money)}
+              </p>
+              {config?.card ? (
+                <div className="ps-card">
+                  <div>
+                    <b>{config.card.number}</b>
+                    <small>
+                      {tx.payCardHolder}: {config.card.holder}
+                    </small>
+                  </div>
+                  <button type="button" className="ps-copy" onClick={() => copy('card')}>
+                    <IconCopy /> {copied === 'card' ? tx.payCopied : tx.payCopy}
                   </button>
                 </div>
-                {config?.card ? (
-                  <div className="bank-card">
-                    <span className="number">{config.card.number}</span>
-                    <span className="holder">
-                      {tx.payCardHolder}: <b>{config.card.holder}</b>
-                    </span>
-                    <button type="button" onClick={() => copy('card')}>{copied === 'card' ? tx.payCopied : tx.payCopy}</button>
-                  </div>
-                ) : (
-                  <p className="error">{tx.payNoCard}</p>
-                )}
-                <p className="muted small">{tx.payExactHint}</p>
-              </section>
+              ) : (
+                <p className="error">{tx.payNoCard}</p>
+              )}
+              {!sent && <p className="ps-hint">{tx.payExactHint}</p>}
+            </li>
 
-              <section className="pay-step">
-                <h2><b>2</b> {tx.payStep2}</h2>
-                {contact}
+            <li className={`c-card ${sent ? 'done' : picked ? 'now' : ''}`}>
+              <p className="ps-title">
+                <span className="ps-num">{sent ? <IconCheck /> : 2}</span>
+                {u.payStep2}
+              </p>
+              {!sent && (
                 <label
-                  className={`upload ${image ? 'has-file' : ''} ${dragging ? 'drag' : ''}`}
+                  className={`ps-upload ${image ? 'has-file' : ''} ${dragging ? 'drag' : ''}`}
                   onDragOver={(e) => {
                     e.preventDefault();
                     setDragging(true);
@@ -290,51 +276,55 @@ export function PayScreen({ name, onPaid, onBack, hero, onRestart }: Props) {
                   }}
                 >
                   <input type="file" accept="image/*" onChange={(e) => void pick(e.target.files?.[0])} />
-                  {image ? <img src={image} alt="" /> : <span className="plus" aria-hidden>{preparing ? '…' : '+'}</span>}
-                  <span>{preparing ? tx.payPreparing : image ? tx.payChange : tx.payChoose}</span>
-                  <small>{tx.payFileHint}</small>
+                  {image ? <img src={image} alt="" /> : <span className="ps-plus" aria-hidden>{preparing ? '…' : '+'}</span>}
+                  <span className="ps-up-text">
+                    <b>{preparing ? tx.payPreparing : image ? u.payReceiptOk : tx.payChoose}</b>
+                    <small>{image ? tx.payChange : tx.payFileHint}</small>
+                  </span>
                 </label>
-                {fileError && <p className="error">{fileError}</p>}
-              </section>
-            </div>
-          </>
+              )}
+              {fileError && <p className="error">{fileError}</p>}
+            </li>
+
+            <li className={`c-card ${sent ? 'now' : ''}`}>
+              <p className="ps-title">
+                <span className="ps-num">{sent ? <span className="dot-pulse" aria-hidden /> : 3}</span>
+                {sent ? tx.payReviewTitle : u.payStep3}
+              </p>
+              <p className="ps-hint">{sent ? tx.payReviewText : u.payStep3Text}</p>
+              {sent && image && <img className="ps-proof" src={image} alt="" />}
+            </li>
+          </ol>
         )}
 
-        {step === 'review' && (
-          <div className="review">
-            {image ? <img className="review-proof" src={image} alt="" /> : <div className="spinner" aria-hidden />}
-            <div>
-              <h2><span className="dot-pulse" aria-hidden /> {tx.payReviewTitle}</h2>
-              <p>{tx.payReviewText}</p>
-              {fileError && <p className="error">{fileError}</p>}
-              {contact}
-            </div>
+        {step !== 'review' && (
+          <div className="pay2-perks">
+            <p className="eyebrow-s">{u.payIncludes(money)}</p>
+            <p>
+              {u.payPerks.map((x) => (
+                <span key={x} className="chip perk">
+                  {x}
+                </span>
+              ))}
+            </p>
           </div>
         )}
       </div>
 
-      {step === 'instructions' && (
-        <footer className="panel-foot">
-          {adminSkip}
-          <button className="primary big" disabled={!image || sending || preparing} onClick={submit}>
+      <footer className="pay2-foot">
+        {adminSkip}
+        {(step === 'instructions' || step === 'rejected') && (
+          <button type="button" className="go-btn" disabled={!image || sending || preparing} onClick={submit}>
             {sending ? tx.paySending : tx.paySubmit}
           </button>
-        </footer>
-      )}
-      {step === 'rejected' && (
-        <footer className="panel-foot">
-          {adminSkip}
-          <button className="primary big" disabled={!image || sending || preparing} onClick={submit}>
-            {sending ? tx.paySending : tx.paySubmit}
+        )}
+        {(step === 'review' || step === 'error') && (
+          <button type="button" className="ghost-btn" onClick={onBack}>
+            {tx.payBackToMenu}
           </button>
-        </footer>
-      )}
-      {(step === 'review' || step === 'error') && (
-        <footer className="panel-foot">
-          {adminSkip}
-          <button className="big" onClick={onBack}>{tx.payBackToMenu}</button>
-        </footer>
-      )}
+        )}
+        {ask}
+      </footer>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { tx } from '../i18n';
 import { LangSwitch } from './LangSwitch';
 import { coachTexts } from '../i18n/coach';
 import { setCoachOn, useCoachState } from '../coach/coachStore';
+import { IconSettings } from './icons';
 
 /** ⚙️ in the in-game top bar: a small sheet with the language choice. */
 /** `onReplayIntro` adds a button that plays the opening film again. */
@@ -19,7 +20,7 @@ export function SettingsButton({ onReplayIntro }: { onReplayIntro?: () => void }
   return (
     <>
       <button type="button" className="settings-btn" aria-label={tx.settingsTitle} title={tx.settingsTitle} onClick={() => setOpen(true)}>
-        ⚙️
+        <IconSettings />
       </button>
       {open && (
         <div className="modal settings-modal" role="dialog" aria-modal="true" aria-label={tx.settingsTitle} onClick={() => setOpen(false)}>

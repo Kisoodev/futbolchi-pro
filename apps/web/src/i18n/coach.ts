@@ -54,7 +54,7 @@ const uz: CoachTexts = {
       { text: () => "Mashg'ulot kunida uchta mashg'ulotdan bittasini tanlaysan. ▲ — u qaysi ko'rsatkichni kuchaytiradi; pastda — qanchalik charchatadi va jarohat xavfi bormi.", target: ['.options'], view: 'train' },
       { text: () => "Tanlagach, shu tugmani bos: ko'rsatkichlaring o'sadi. Ertasi kuni — o'yin kuni: yaxshi o'ynasang, asosiy ko'rsatkichlaring yana o'sadi.", target: ['.play-btn'], view: 'train' },
       { text: () => 'Bu jadval. Mavsum oxirida birinchi 2 ta jamoa yuqori ligaga chiqadi. Maqsadimiz — eng yuqori liga!', target: ['.table-card'], view: 'table' },
-      { text: () => "Pastdagi tugmalar: «Futbolchi» — ko'rsatkichlaring, «Mashg'ulot» va «Jadval».", target: ['.m-tabs'], view: 'train' },
+      { text: () => "Pastdagi tugmalar: «Futbolchi» — ko'rsatkichlaring, «Hafta» (mashg'ulot va o'yin) va «Jadval».", target: ['.m-tabs'], view: 'train' },
       { text: () => "Hammasi shu. Maydon yolg'on gapirmaydi. Birinchi mashg'ulotni tanla.", view: 'train' },
     ],
     matchDay: [
@@ -92,7 +92,7 @@ const en: CoachTexts = {
       { text: () => 'On a training day you pick one of three trainings. ▲ shows what it strengthens; below — how tiring it is and whether it risks an injury.', target: ['.options'], view: 'train' },
       { text: () => 'Once you pick, press this button: your attributes grow. The next day is match day — play well and your main attributes grow again.', target: ['.play-btn'], view: 'train' },
       { text: () => "The table. At the end of the season the top 2 teams go up a league. Our goal is the top league!", target: ['.table-card'], view: 'table' },
-      { text: () => 'The buttons at the bottom: "Player" for your stats, "Training" and "Table".', target: ['.m-tabs'], view: 'train' },
+      { text: () => 'The buttons at the bottom: "Player" for your stats, "Week" (training and match) and "Table".', target: ['.m-tabs'], view: 'train' },
       { text: () => "That's all. The pitch doesn't lie. Pick your first training.", view: 'train' },
     ],
     matchDay: [
@@ -130,7 +130,7 @@ const ru: CoachTexts = {
       { text: () => 'В день тренировки выбираешь одну из трёх. ▲ — что она усиливает; ниже — насколько она утомляет и есть ли риск травмы.', target: ['.options'], view: 'train' },
       { text: ({ g }) => `${g === 'female' ? 'Выбрала' : 'Выбрал'} — жми эту кнопку: показатели вырастут. На следующий день — матч: хорошая игра снова усилит главные показатели.`, target: ['.play-btn'], view: 'train' },
       { text: () => 'Это таблица. В конце сезона первые 2 команды выходят в лигу выше. Наша цель — высшая лига!', target: ['.table-card'], view: 'table' },
-      { text: () => 'Кнопки внизу: «Игрок» — твои показатели, «Тренировка» и «Таблица».', target: ['.m-tabs'], view: 'train' },
+      { text: () => 'Кнопки внизу: «Игрок» — твои показатели, «Неделя» (тренировка и матч) и «Таблица».', target: ['.m-tabs'], view: 'train' },
       { text: () => 'Вот и всё. Поле не врёт. Выбирай первую тренировку.', view: 'train' },
     ],
     matchDay: [
