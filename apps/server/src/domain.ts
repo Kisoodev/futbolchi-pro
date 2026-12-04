@@ -120,6 +120,16 @@ export interface SaveRecord {
   state: GameState;
 }
 
+/**
+ * A save without its matches (their replays make up most of a save): enough
+ * for the admin players list, cheap to read for every player.
+ */
+export interface SaveLite {
+  userId: string;
+  updatedAt: string;
+  state: Pick<GameState, 'persona' | 'account' | 'seasons' | 'clubs'>;
+}
+
 export interface DbShape {
   users: Record<string, User>;
   /** key: paymentId */

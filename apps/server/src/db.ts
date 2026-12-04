@@ -20,6 +20,7 @@ import type {
   ProductId,
   ProviderName,
   Receipt,
+  SaveLite,
   SaveRecord,
   User,
 } from './domain';
@@ -80,7 +81,13 @@ export interface Db {
   // ----- game saves and highlights (admin tools) -----
   putSave(userId: string, state: GameState, now: string): Promise<void>;
   getSave(userId: string): Promise<SaveRecord | null>;
-  listSaves(): Promise<SaveRecord[]>;
+  /** The newest saves, whole (matches included): keep `limit` small. */
+  listSaves(limit: number): Promise<SaveRecord[]>;
+  /**
+   * Every save without its matches, read a few at a time; `each` turns one
+   * into what the caller keeps, so the big parts are let go at once.
+   */
+  mapSavesLite<T>(each: (s: SaveLite) => T): Promise<T[]>;
   getHighlights(key: string): Promise<string[]>;
   setHighlights(key: string, eventIds: string[]): Promise<void>;
 

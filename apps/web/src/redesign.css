@@ -706,3 +706,16 @@ table.league.compact tr td { border-top: 0; }
   .today-actions .lineup-btn { width: auto; min-height: 54px; padding: 0 14px; font-size: 0.88rem; white-space: nowrap; }
   .today-actions .go-btn { width: 100%; min-width: 0; padding: 0 14px; white-space: nowrap; }
 }
+
+/* ---------- admin: players list (paying players stand out) ---------- */
+.players-stats { margin-bottom: 12px; }
+.players-stats .good strong { color: var(--n-green); }
+.admin-players .players-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.admin-players .players-tools input { flex: 1 1 180px; min-width: 0; }
+.admin-players .pay-alert { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.player-list li.is-paid { border-color: #7fc35a; background: #f6fcf2; box-shadow: inset 4px 0 0 var(--n-green); }
+.player-list li.is-free { border-color: #b9d8f0; }
+.player-list .badge.paid { font-size: 0.8rem; padding: 3px 9px; border-radius: 999px; white-space: normal; text-align: right; }
+.player-list .badge.muted { background: #f0f3f6; color: var(--n-muted); }
+.player-list .pay-row { align-items: flex-start; gap: 8px; }
+.app.bare:has(.screen.admin) main { padding-top: 56px; }

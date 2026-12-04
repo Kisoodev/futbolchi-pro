@@ -22,6 +22,7 @@ import type {
   ProviderName,
   Receipt,
   RejectReason,
+  SaveLite,
   SaveRecord,
   User,
 } from '../domain';
@@ -112,6 +113,9 @@ const toBotAdmin = (r: Row): BotAdmin => ({
   linkedAt: iso(r.linked_at),
   kind: (strOrUndef(r.kind) as BotAdmin['kind']) ?? undefined,
 });
+
+/** Saves read per request in the admin players list (each still carries its seasons and clubs). */
+const SAVE_PAGE = 15;
 
 export class SupabaseDb implements Db {
   private readonly rest: string;
@@ -347,8 +351,26 @@ export class SupabaseDb implements Db {
     const r = await this.first(`saves?user_id=eq.${enc(userId)}&select=*`);
     return r ? toSave(r) : null;
   }
-  async listSaves() {
-    return (await this.select('saves?select=*&order=updated_at.desc&limit=500')).map(toSave);
+  async listSaves(limit: number) {
+    return (await this.select(`saves?select=*&order=updated_at.desc&limit=${limit}`)).map(toSave);
+  }
+  async mapSavesLite<T>(each: (s: SaveLite) => T): Promise<T[]> {
+    // only the parts of the state the list needs (never the matches), a page at a time
+    const cols = 'user_id,updated_at,persona:state->persona,account:state->account,seasons:state->seasons,clubs:state->clubs';
+    const out: T[] = [];
+    for (let offset = 0; offset < 5000; offset += SAVE_PAGE) {
+      const rows = await this.select(`saves?select=${cols}&order=updated_at.desc&limit=${SAVE_PAGE}&offset=${offset}`);
+      for (const r of rows)
+        out.push(
+          each({
+            userId: String(r.user_id),
+            updatedAt: iso(r.updated_at),
+            state: { persona: r.persona, account: r.account ?? undefined, seasons: (r.seasons as GameState['seasons']) ?? [], clubs: (r.clubs as GameState['clubs']) ?? {} } as SaveLite['state'],
+          }),
+        );
+      if (rows.length < SAVE_PAGE) break;
+    }
+    return out;
   }
   async getHighlights(key: string) {
     const r = await this.first(`highlights?key=eq.${enc(key)}&select=*`);

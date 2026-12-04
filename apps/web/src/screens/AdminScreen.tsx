@@ -12,9 +12,10 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { recTexts } from '../i18n/recorder';
-import type { MatchEvent } from '@futbolchi/engine';
-import { formatMoney, tx } from '../i18n';
-import { adminApi, api, apiUrl, type AdminPayment, type AdminPlayer } from '../state/api';
+import { tierName, type MatchEvent, type Tier } from '@futbolchi/engine';
+import { formatMoney, lang, tx } from '../i18n';
+import { adminTexts } from '../i18n/admin';
+import { adminApi, api, apiUrl, ApiError, type AdminPayment, type AdminPlayer } from '../state/api';
 import { clearAdminToken, getAdminToken, setAdminToken } from '../state/admin';
 import { getUserId } from '../state/store';
 
@@ -88,6 +89,9 @@ export function AdminScreen() {
   const [matches, setMatches] = useState<MatchSummary[] | null>(null);
   const [playerList, setPlayerList] = useState<AdminPlayer[] | null>(null);
   const [search, setSearch] = useState('');
+  const [playerFilter, setPlayerFilter] = useState<'paid' | 'all' | 'unpaid'>('paid');
+  const [playersError, setPlayersError] = useState(false);
+  const at = adminTexts();
   const [selected, setSelected] = useState<MatchSummary | null>(null);
   const [events, setEvents] = useState<MatchEvent[]>([]);
   const [marked, setMarked] = useState<Set<string>>(new Set());
@@ -103,15 +107,19 @@ export function AdminScreen() {
       setMsg(null);
       try {
         await admin.ping();
-        setAdminToken(token);
-        setAuthed(true);
-        await loadPayments();
-      } catch {
-        if (silent) clearAdminToken();
-        else setMsg(tx.adminBadToken);
-      } finally {
+      } catch (e) {
+        const refused = e instanceof ApiError && e.status === 401;
+        // a remembered token is forgotten only when the server refuses it
+        if (refused && silent) clearAdminToken();
+        setMsg(refused ? tx.adminBadToken : adminTexts().serverDown);
         setChecking(false);
+        return;
       }
+      setAdminToken(token);
+      setAuthed(true);
+      setChecking(false);
+      // the panel opens even if the payment list fails; it says so and keeps retrying
+      await loadPayments().catch((e: unknown) => setMsg(tx.adminError(e instanceof Error ? e.message : String(e))));
     },
     [admin, token, loadPayments],
   );
@@ -262,10 +270,18 @@ export function AdminScreen() {
       setMsg(tx.adminSaved);
     });
 
+  const loadPlayers = () => {
+    setPlayersError(false);
+    void admin
+      .players()
+      .then((r) => setPlayerList(r.players))
+      .catch(() => setPlayersError(true));
+  };
+
   // Load matches the first time the highlights tab opens.
   useEffect(() => {
     if (authed && tab === 'highlights' && matches === null) void loadMatches();
-    if (authed && tab === 'players') void guard(async () => setPlayerList((await admin.players()).players));
+    if (authed && tab === 'players') loadPlayers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authed, tab]);
 
@@ -405,47 +421,85 @@ export function AdminScreen() {
 
         {tab === 'players' && (
           <section className="admin-players">
-            <div className="card-head">
-              <input type="search" placeholder={tx.adminSearch} value={search} onChange={(e) => setSearch(e.target.value)} />
-              <button onClick={() => guard(async () => setPlayerList((await admin.players()).players))}>{tx.adminRefresh}</button>
-            </div>
-            {playerList === null && <p className="muted">{tx.loading}</p>}
-            {playerList?.length === 0 && <p className="muted">{tx.adminPlayersEmpty}</p>}
-            <ul className="player-list">
-              {(playerList ?? [])
-                .filter((p) => !search.trim() || `${p.name} ${p.game?.persona ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()))
-                .map((p) => (
-                  <li key={p.userId}>
-                    <div className="pay-row">
-                      <strong>{p.name}</strong>
-                      <span className={p.paidSlots ? 'badge paid' : 'badge'}>{p.paidSlots ? tx.adminPaid(p.paidSlots) : tx.adminNotPaid}</span>
+            {(() => {
+              const list = playerList ?? [];
+              const paidPlayers = list.filter((p) => p.paidSlots > 0);
+              const freePlayers = list.filter((p) => !p.paidSlots && p.freeSlots > 0);
+              const revenue = list.reduce((n, p) => n + (p.paidMinor ?? 0), 0);
+              const q = search.trim().toLowerCase();
+              const shownPlayers = list
+                .filter((p) => (playerFilter === 'paid' ? p.paidSlots > 0 : playerFilter === 'unpaid' ? !p.paidSlots : true))
+                .filter((p) => !q || `${p.name} ${p.game?.persona ?? ''} ${p.game?.club ?? ''}`.toLowerCase().includes(q));
+              return (
+                <>
+                  <div className="admin-stats players-stats">
+                    <div><span>{at.stats.registered}</span><strong>{playerList ? list.length : '—'}</strong></div>
+                    <div className="good"><span>{at.stats.paid}</span><strong>{playerList ? paidPlayers.length : '—'}</strong></div>
+                    <div><span>{at.stats.free}</span><strong>{playerList ? freePlayers.length : '—'}</strong></div>
+                    <div><span>{at.stats.revenue}</span><strong>{playerList ? formatMoney(revenue) : '—'}</strong></div>
+                  </div>
+                  <div className="card-head players-tools">
+                    <div className="row">
+                      {(['paid', 'all', 'unpaid'] as const).map((f) => (
+                        <button key={f} type="button" className={`chip ${playerFilter === f ? 'on' : ''}`} onClick={() => setPlayerFilter(f)}>
+                          {at.filters[f]}
+                        </button>
+                      ))}
                     </div>
-                    {p.game ? (
-                      <div className="player-game">
-                        <span className="ovr-chip">{p.game.ovr}</span>
-                        <div>
-                          <b>{p.game.persona}</b> · {p.game.position} · {p.game.club}
-                          <div className="muted small">
-                            {tx.menuLoadGameOf(p.game.persona, p.game.season, p.game.week)} ·{' '}
-                            {tx.careerLine(p.game.career.apps, p.game.career.goals, p.game.career.assists)}
-                          </div>
-                          <div className="chips-row">
-                            <span className="badge lvl">⭐ {p.game.level}</span>
-                            <span className="badge">{tx.adminMatchesPlayed(p.game.matches)}</span>
-                            <span className="badge paid">{tx.adminPromotions(p.game.promotions)}</span>
-                          </div>
+                    <input type="search" placeholder={tx.adminSearch} value={search} onChange={(e) => setSearch(e.target.value)} />
+                    <button type="button" onClick={loadPlayers}>{tx.adminRefresh}</button>
+                  </div>
+                  {playersError && (
+                    <div className="pay-alert" role="alert">
+                      <strong>{at.loadFailed}</strong>
+                      <button type="button" onClick={loadPlayers}>{at.retry}</button>
+                    </div>
+                  )}
+                  {playerList === null && !playersError && <p className="muted">{tx.loading}</p>}
+                  {playerList && <p className="muted small">{at.showing(shownPlayers.length, list.length)}</p>}
+                  {playerList?.length === 0 && <p className="muted">{tx.adminPlayersEmpty}</p>}
+                  <ul className="player-list">
+                    {shownPlayers.map((p) => (
+                      <li key={p.userId} className={p.paidSlots ? 'is-paid' : p.freeSlots ? 'is-free' : ''}>
+                        <div className="pay-row">
+                          <strong>{p.name}</strong>
+                          <span className={p.paidSlots ? 'badge paid' : p.freeSlots ? 'badge' : 'badge muted'}>
+                            {p.paidSlots
+                              ? at.paidLine(p.paidSlots, formatMoney(p.paidMinor ?? 0), p.lastPaidAt ? new Date(p.lastPaidAt).toLocaleDateString(tx.dateLocale) : '')
+                              : p.freeSlots
+                                ? at.free(p.freeSlots)
+                                : at.unpaid}
+                          </span>
                         </div>
-                      </div>
-                    ) : (
-                      <p className="muted small">{tx.adminNoGame}</p>
-                    )}
-                    <p className="muted small">
-                      {tx.adminRegistered(new Date(p.registeredAt).toLocaleDateString())}
-                      {p.lastSeen ? ` · ${tx.adminLastSeen(new Date(p.lastSeen).toLocaleDateString())}` : ''}
-                    </p>
-                  </li>
-                ))}
-            </ul>
+                        {p.game ? (
+                          <div className="player-game">
+                            <span className="ovr-chip">{p.game.ovr}</span>
+                            <div>
+                              <b>{p.game.persona}</b> · {p.game.position} · {p.game.club}
+                              <div className="muted small">
+                                {at.league(tierName(p.game.tier as Tier, lang), p.game.season, p.game.week)} ·{' '}
+                                {tx.careerLine(p.game.career.apps, p.game.career.goals, p.game.career.assists)}
+                              </div>
+                              <div className="chips-row">
+                                <span className="badge lvl">⭐ {p.game.level}</span>
+                                <span className="badge">{tx.adminMatchesPlayed(p.game.matches)}</span>
+                                <span className="badge paid">{tx.adminPromotions(p.game.promotions)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="muted small">{at.noGame}</p>
+                        )}
+                        <p className="muted small">
+                          {tx.adminRegistered(new Date(p.registeredAt).toLocaleDateString(tx.dateLocale))}
+                          {p.lastSeen ? ` · ${tx.adminLastSeen(new Date(p.lastSeen).toLocaleDateString(tx.dateLocale))}` : ''}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              );
+            })()}
           </section>
         )}
 

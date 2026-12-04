@@ -94,6 +94,11 @@ export interface AdminPlayer {
   name: string;
   registeredAt: string;
   paidSlots: number;
+  /** Paid in total (minor units) and when last; older servers leave them out. */
+  paidMinor?: number;
+  lastPaidAt?: string | null;
+  /** Free slots granted from the admin panel. */
+  freeSlots: number;
   lastSeen: string | null;
   game: {
     persona: string;

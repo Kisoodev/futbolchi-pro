@@ -5,7 +5,7 @@
  */
 import type { GameState } from '@futbolchi/engine';
 import type { Db, ProofDecision, ProofMime } from '../db';
-import type { BotAdmin, DbShape, Entitlement, Payment, PaymentProof, ProcessedEvent, ProductId, ProviderName, Receipt, SaveRecord } from '../domain';
+import type { BotAdmin, DbShape, Entitlement, Payment, PaymentProof, ProcessedEvent, ProductId, ProviderName, Receipt, SaveLite, SaveRecord } from '../domain';
 import type { JsonStore } from './jsonStore';
 import { MemoryProofStorage, type ProofStorage } from './proofStorage';
 
@@ -187,8 +187,15 @@ export class StoreDb implements Db {
   async getSave(userId: string) {
     return this.read((db) => db.saves[userId] ?? null);
   }
-  async listSaves(): Promise<SaveRecord[]> {
-    return this.read((db) => Object.values(db.saves).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 500));
+  async listSaves(limit: number): Promise<SaveRecord[]> {
+    return this.read((db) => Object.values(db.saves).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit));
+  }
+  async mapSavesLite<T>(each: (s: SaveLite) => T): Promise<T[]> {
+    return this.read((db) =>
+      Object.values(db.saves)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .map((s) => each({ userId: s.userId, updatedAt: s.updatedAt, state: s.state })),
+    );
   }
   async getHighlights(key: string) {
     return this.read((db) => db.highlights[key] ?? []);

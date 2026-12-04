@@ -354,52 +354,79 @@ export function buildApp(opts: AppOptions): { app: Hono; payments: PaymentServic
     return c.json({ entitlement: await payments.adminGrant(userId, 'persona_slot') });
   });
 
-  // --- Players: every registered account, its game and achievements ---
+  // --- Players: every registered account, what it paid, its game and achievements ---
   app.get('/api/admin/players', async (c) => {
-    const [users, saves, pays] = await Promise.all([db.listUsers(1000), db.listSaves(), db.listPayments(1000)]);
-    const saveOf = new Map(saves.map((s) => [s.userId, s]));
-    const paidOf = new Map<string, number>();
-    for (const p of pays) if (p.status === 'paid') paidOf.set(p.userId, (paidOf.get(p.userId) ?? 0) + 1);
+    const [users, pays] = await Promise.all([db.listUsers(2000), db.listPayments(2000)]);
+    // saves are read without their matches (the replays), a few at a time
+    const games = new Map(
+      (
+        await db.mapSavesLite((save) => {
+          try {
+            const s = save.state;
+            const season = s.seasons[s.seasons.length - 1];
+            const persona = s.persona ? migratePersona(s.persona) : undefined;
+            const game =
+              persona && season
+                ? {
+                    persona: persona.name,
+                    position: persona.position,
+                    age: persona.age,
+                    ovr: personaLevel(persona),
+                    club: s.clubs?.[persona.clubId]?.name ?? persona.clubId,
+                    tier: season.tier,
+                    season: season.index,
+                    week: Math.min(season.week, season.fixtures.length ? Math.max(...season.fixtures.map((f) => f.week)) : season.week),
+                    career: persona.career,
+                    promotions: s.seasons.filter((x) => x.outcome === 'promoted').length,
+                    matches: s.seasons.reduce((n, x) => n + (x.matchIds?.length ?? 0), 0),
+                    /** Account level (1 for saves made before levels existed). */
+                    level: s.account?.level ?? 1,
+                    missionsDone: s.account?.missionsDone ?? 0,
+                  }
+                : null;
+            return [save.userId, { lastSeen: save.updatedAt, game }] as const;
+          } catch {
+            // one broken save must not break the whole list
+            return [save.userId, { lastSeen: save.updatedAt, game: null }] as const;
+          }
+        })
+      ).map(([id, g]) => [id, g]),
+    );
+    const money = new Map<string, { paidSlots: number; paidMinor: number; lastPaidAt: string | null; freeSlots: number; waiting: number }>();
+    for (const p of pays) {
+      const m = money.get(p.userId) ?? { paidSlots: 0, paidMinor: 0, lastPaidAt: null, freeSlots: 0, waiting: 0 };
+      if (p.status === 'paid' && p.amountMinor > 0 && p.provider !== 'admin') {
+        m.paidSlots++;
+        m.paidMinor += p.amountMinor;
+        if (!m.lastPaidAt || p.updatedAt > m.lastPaidAt) m.lastPaidAt = p.updatedAt;
+      } else if (p.status === 'paid') m.freeSlots++;
+      else if (p.status === 'pending') m.waiting++;
+      money.set(p.userId, m);
+    }
     const players = users.map((u) => {
-      const save = saveOf.get(u.id);
-      const s = save?.state;
-      const season = s?.seasons[s.seasons.length - 1];
-      const persona = s?.persona ? migratePersona(s.persona) : undefined;
+      const g = games.get(u.id);
+      const m = money.get(u.id);
       return {
         userId: u.id,
         name: u.name,
         registeredAt: u.createdAt,
-        paidSlots: paidOf.get(u.id) ?? 0,
-        lastSeen: save?.updatedAt ?? null,
-        game:
-          s && persona && season
-            ? {
-                persona: persona.name,
-                position: persona.position,
-                age: persona.age,
-                ovr: personaLevel(persona),
-                club: s.clubs[persona.clubId]?.name ?? persona.clubId,
-                tier: season.tier,
-                season: season.index,
-                week: season.week,
-                career: persona.career,
-                promotions: s.seasons.filter((x) => x.outcome === 'promoted').length,
-                matches: Object.keys(s.matches).length,
-                /** Account level (1 for saves made before levels existed). */
-                level: s.account?.level ?? 1,
-                missionsDone: s.account?.missionsDone ?? 0,
-              }
-            : null,
+        paidSlots: m?.paidSlots ?? 0,
+        paidMinor: m?.paidMinor ?? 0,
+        lastPaidAt: m?.lastPaidAt ?? null,
+        freeSlots: m?.freeSlots ?? 0,
+        lastSeen: g?.lastSeen ?? null,
+        game: g?.game ?? null,
       };
     });
-    // Active players first (latest save), then new registrations.
-    players.sort((a, b) => (b.lastSeen ?? b.registeredAt).localeCompare(a.lastSeen ?? a.registeredAt));
+    // Paying players first, then the most recently active, then new registrations.
+    const paid = (x: (typeof players)[number]) => (x.paidSlots > 0 ? 0 : x.freeSlots > 0 ? 1 : 2);
+    players.sort((a, b) => paid(a) - paid(b) || (b.lastSeen ?? b.registeredAt).localeCompare(a.lastSeen ?? a.registeredAt));
     return c.json({ players });
   });
 
-  // --- Matches & highlights ---
+  // --- Matches & highlights (the latest few games only: whole saves are big) ---
   app.get('/api/admin/matches', async (c) => {
-    const matches = (await db.listSaves()).flatMap((s) =>
+    const matches = (await db.listSaves(8)).flatMap((s) =>
       Object.values(s.state.matches).map((m) => ({
         matchId: m.id,
         userId: s.userId,

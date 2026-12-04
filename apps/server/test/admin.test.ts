@@ -161,3 +161,34 @@ describe('admin players list', () => {
     expect(players.find((p: { name: string }) => p.name === 'Sardor').game).toBeNull();
   });
 });
+
+describe('admin players list: payments and light saves', () => {
+  it('marks free slots and sorts players who have access first', async () => {
+    const { app } = buildApp({ provider: new MockPaymentProvider('x'), adminToken: TOKEN });
+    const headers = { 'x-admin-token': TOKEN };
+    await app.inject({ method: 'POST', url: '/api/users', payload: { userId: 'u1', name: 'Aziz' } });
+    await app.inject({ method: 'POST', url: '/api/users', payload: { userId: 'u2', name: 'Sardor' } });
+    await app.inject({ method: 'POST', url: '/api/admin/grant', headers, payload: { userId: 'u2' } });
+    const players = (await app.inject({ method: 'GET', url: '/api/admin/players', headers })).json().players;
+    expect(players[0]).toMatchObject({ name: 'Sardor', freeSlots: 1, paidSlots: 0, paidMinor: 0 });
+    expect(players[1]).toMatchObject({ name: 'Aziz', freeSlots: 0, paidSlots: 0, lastPaidAt: null });
+  });
+
+  it('reads Supabase saves without their matches, page by page', async () => {
+    const { SupabaseDb } = await import('../src/store/supabaseDb');
+    const game = gameWithMatches(2);
+    const urls: string[] = [];
+    const fake = (async (url: string) => {
+      urls.push(String(url));
+      const offset = Number(/offset=(\d+)/.exec(String(url))?.[1] ?? 0);
+      const rows = offset === 0 ? [{ user_id: 'u1', updated_at: '2026-12-01T00:00:00Z', persona: game.persona, account: game.account, seasons: game.seasons, clubs: game.clubs }] : [];
+      return new Response(JSON.stringify(rows), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as unknown as typeof fetch;
+    const db = new SupabaseDb('https://x.supabase.co', 'key', fake);
+    const out = await db.mapSavesLite((s) => ({ id: s.userId, matches: s.state.seasons.reduce((n, x) => n + x.matchIds.length, 0) }));
+    expect(out).toEqual([{ id: 'u1', matches: 2 }]);
+    expect(urls[0]).toContain('persona:state->persona');
+    expect(urls[0]).not.toContain('select=*');
+    expect(urls[0]).not.toMatch(/state->matches/);
+  });
+});
