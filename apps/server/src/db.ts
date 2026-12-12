@@ -48,6 +48,9 @@ export interface Db {
   /** Newest first. */
   listPayments(limit: number): Promise<Payment[]>;
   listPaymentsByUser(userId: string): Promise<Payment[]>;
+  getPayments(ids: string[]): Promise<Payment[]>;
+  /** Every paid payment (free admin grants included), newest first. */
+  listPaidPayments(): Promise<Payment[]>;
 
   // ----- receipt images ("chek") -----
   getProof(paymentId: string): Promise<PaymentProof | null>;

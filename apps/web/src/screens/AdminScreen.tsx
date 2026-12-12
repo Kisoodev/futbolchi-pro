@@ -15,7 +15,7 @@ import { recTexts } from '../i18n/recorder';
 import { tierName, type MatchEvent, type Tier } from '@futbolchi/engine';
 import { formatMoney, lang, tx } from '../i18n';
 import { adminTexts } from '../i18n/admin';
-import { adminApi, api, apiUrl, ApiError, type AdminPayment, type AdminPlayer } from '../state/api';
+import { adminApi, api, apiUrl, ApiError, type AdminPayment, type AdminPaymentStats, type AdminPlayer } from '../state/api';
 import { clearAdminToken, getAdminToken, setAdminToken } from '../state/admin';
 import { getUserId } from '../state/store';
 
@@ -75,6 +75,9 @@ export function AdminScreen() {
 
   const [players, setPlayers] = useState<number | null>(null);
   const [payments, setPayments] = useState<AdminPayment[]>([]);
+  const [payStats, setPayStats] = useState<AdminPaymentStats | null>(null);
+  /** One payment list request at a time (it can take a while with many players). */
+  const loadingPayments = useRef(false);
   const [filter, setFilter] = useState<Filter>('waiting');
   const [proofs, setProofs] = useState<Record<string, string>>({});
   const [zoom, setZoom] = useState<string | null>(null);
@@ -97,9 +100,16 @@ export function AdminScreen() {
   const [marked, setMarked] = useState<Set<string>>(new Set());
 
   const loadPayments = useCallback(async () => {
-    const [list, stats] = await Promise.all([admin.payments(), api.stats().catch(() => null)]);
-    setPayments(list.payments);
-    if (stats) setPlayers(stats.registered);
+    if (loadingPayments.current) return;
+    loadingPayments.current = true;
+    try {
+      const [list, stats] = await Promise.all([admin.payments(), api.stats().catch(() => null)]);
+      setPayments(list.payments);
+      setPayStats(list.stats ?? null);
+      if (stats) setPlayers(stats.registered);
+    } finally {
+      loadingPayments.current = false;
+    }
   }, [admin]);
 
   const login = useCallback(
@@ -314,7 +324,9 @@ export function AdminScreen() {
 
   const waiting = payments.filter(isWaiting);
   const paid = payments.filter((p) => p.status === 'paid');
-  const revenue = paid.reduce((sum, p) => sum + p.amountMinor, 0);
+  // totals from the server count every payment; the list itself is only the latest ones
+  const paidCount = payStats?.paid ?? paid.length;
+  const revenue = payStats?.revenueMinor ?? paid.reduce((sum, p) => sum + p.amountMinor, 0);
   const shown = filter === 'waiting' ? waiting : payments;
 
   return (
@@ -330,7 +342,7 @@ export function AdminScreen() {
         <div className="admin-stats">
           <div><span>{tx.adminStatPlayers}</span><strong>{players ?? '—'}</strong></div>
           <div className={waiting.length ? 'hot' : ''}><span>{tx.adminStatWaiting}</span><strong>{waiting.length}</strong></div>
-          <div><span>{tx.adminStatPaid}</span><strong>{paid.length}</strong></div>
+          <div><span>{tx.adminStatPaid}</span><strong>{paidCount}</strong></div>
           <div><span>{tx.adminStatRevenue}</span><strong>{formatMoney(revenue)}</strong></div>
         </div>
         <nav className="admin-tabs" role="tablist">

@@ -78,6 +78,15 @@ export const api = {
 };
 
 // ---------- Admin ----------
+/** Totals over every payment (not only the listed ones). */
+export interface AdminPaymentStats {
+  waiting: number;
+  paid: number;
+  paidPlayers: number;
+  revenueMinor: number;
+  free: number;
+}
+
 export interface AdminPayment {
   paymentId: string;
   userId: string;
@@ -121,7 +130,7 @@ export const adminApi = (token: string) => {
   const h = { 'x-admin-token': token };
   return {
     ping: () => call<{ ok: true }>('GET', '/api/admin/ping', undefined, h),
-    payments: () => call<{ payments: AdminPayment[] }>('GET', '/api/admin/payments', undefined, h),
+    payments: () => call<{ payments: AdminPayment[]; stats?: AdminPaymentStats }>('GET', '/api/admin/payments', undefined, h),
     decide: (paymentId: string, decision: 'approve' | 'reject', note?: string) =>
       call<{ outcome: string; status: PaymentStatus }>('POST', `/api/admin/payments/${paymentId}/decision`, { decision, note }, h),
     grant: (userId: string) => call<{ entitlement: Entitlement }>('POST', '/api/admin/grant', { userId }, h),

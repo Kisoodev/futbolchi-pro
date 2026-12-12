@@ -320,7 +320,19 @@ export function buildApp(opts: AppOptions): { app: Hono; payments: PaymentServic
 
   // --- Payments: review receipts, approve / reject, free access ---
   app.get('/api/admin/payments', async (c) => {
-    const list = await db.listPayments(500);
+    // every receipt waiting for review (however old), every paid payment, and the newest others
+    const [waitingProofs, paid, recent] = await Promise.all([db.listWaitingProofs(), db.listPaidPayments(), db.listPayments(100)]);
+    const waitingPays = await db.getPayments(waitingProofs.map((p) => p.paymentId));
+    const byId = new Map([...recent, ...paid.slice(0, 100), ...waitingPays].map((p) => [p.id, p]));
+    const list = [...byId.values()];
+    const real = paid.filter((p) => p.amountMinor > 0 && p.provider !== 'admin');
+    const stats = {
+      waiting: waitingPays.filter((p) => p.status === 'pending').length,
+      paid: real.length,
+      paidPlayers: new Set(real.map((p) => p.userId)).size,
+      revenueMinor: real.reduce((n, p) => n + p.amountMinor, 0),
+      free: paid.length - real.length,
+    };
     const proofs = new Map((await db.getProofs(list.map((p) => p.id))).map((p) => [p.paymentId, p]));
     const names = new Map((await db.getUsers([...new Set(list.map((p) => p.userId))])).map((u) => [u.id, u.name]));
     const rows = list.map((p) => {
@@ -339,7 +351,7 @@ export function buildApp(opts: AppOptions): { app: Hono; payments: PaymentServic
     // Waiting for review first, then newest.
     const waiting = (r: (typeof rows)[number]) => (r.status === 'pending' && r.proof?.status === 'submitted' ? 0 : 1);
     rows.sort((a, b) => waiting(a) - waiting(b) || b.createdAt.localeCompare(a.createdAt));
-    return c.json({ payments: rows.slice(0, 200) });
+    return c.json({ payments: rows.slice(0, 300), stats });
   });
 
   app.get('/api/admin/payments/:id/proof', async (c) => {
@@ -368,7 +380,7 @@ export function buildApp(opts: AppOptions): { app: Hono; payments: PaymentServic
 
   // --- Players: every registered account, what it paid, its game and achievements ---
   app.get('/api/admin/players', async (c) => {
-    const [users, pays] = await Promise.all([db.listUsers(2000), db.listPayments(2000)]);
+    const [users, pays] = await Promise.all([db.listUsers(20000), db.listPaidPayments()]);
     // saves are read without their matches (the replays), a few at a time
     const games = new Map(
       (

@@ -220,6 +220,12 @@ export class SupabaseDb implements Db {
   async listPayments(limit: number) {
     return (await this.select(`payments?select=*&order=created_at.desc&limit=${limit}`)).map(toPayment);
   }
+  async getPayments(ids: string[]) {
+    return ids.length ? (await this.selectIn('payments', 'id', ids, '&select=*')).map(toPayment) : [];
+  }
+  async listPaidPayments() {
+    return (await this.select('payments?status=eq.paid&select=*&order=created_at.desc&limit=20000')).map(toPayment);
+  }
   async listPaymentsByUser(userId: string) {
     return (await this.select(`payments?user_id=eq.${enc(userId)}&select=*&order=created_at.desc`)).map(toPayment);
   }

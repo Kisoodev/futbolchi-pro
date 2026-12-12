@@ -161,3 +161,20 @@ describe('fast receipt delivery', () => {
     expect((await app.inject({ method: 'GET', url: '/api/config' })).json().contact).toBe('https://t.me/futproadmin');
   });
 });
+
+describe('admin payment list with many players', () => {
+  it('lists an old waiting receipt behind many newer payments and counts every paid one', async () => {
+    const ctx = setup();
+    const headers = { 'x-admin-token': TOKEN };
+    const old = await payWithProof(ctx, 'early');
+    const approved = await payWithProof(ctx, 'paid1');
+    await ctx.post(`/api/admin/payments/${approved}/decision`, { decision: 'approve' }, headers);
+    // 150 players open the payment page without sending a receipt
+    for (let i = 0; i < 150; i++) await ctx.post('/api/payments', { userId: `v${i}`, product: 'persona_slot' });
+    const r = (await ctx.get('/api/admin/payments', headers)).json();
+    expect(r.payments.some((p: { paymentId: string }) => p.paymentId === old)).toBe(true);
+    expect(r.payments.some((p: { paymentId: string }) => p.paymentId === approved)).toBe(true);
+    expect(r.stats).toMatchObject({ waiting: 1, paid: 1, paidPlayers: 1 });
+    expect(r.stats.revenueMinor).toBeGreaterThan(0);
+  });
+});

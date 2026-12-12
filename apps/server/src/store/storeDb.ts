@@ -75,6 +75,12 @@ export class StoreDb implements Db {
   async listPayments(limit: number) {
     return this.read((db) => Object.values(db.payments).sort(byNewest).slice(0, limit));
   }
+  async getPayments(ids: string[]) {
+    return this.read((db) => ids.map((id) => db.payments[id]).filter((p): p is Payment => !!p));
+  }
+  async listPaidPayments() {
+    return this.read((db) => Object.values(db.payments).filter((p) => p.status === 'paid').sort(byNewest));
+  }
   async listPaymentsByUser(userId: string) {
     return this.read((db) => Object.values(db.payments).filter((p) => p.userId === userId).sort(byNewest));
   }
