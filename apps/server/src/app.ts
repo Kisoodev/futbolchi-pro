@@ -5,7 +5,10 @@
  * Every path starts with /api, as the game expects.
  */
 import { Hono, type Context } from 'hono';
-import { migratePersona, personaLevel, type GameState, type MatchEvent } from '@futbolchi/engine';
+import { migratePersona, personaLevel, serverCopy, type GameState, type MatchEvent } from '@futbolchi/engine';
+
+/** A player's backup save is written at most this often. */
+const SAVE_EVERY_MS = 20_000;
 import type { Db } from './db';
 import { REJECT_REASONS, type ProductId, type RejectReason } from './domain';
 import { parseProofDataUrl, sha256Hex } from './images';
@@ -279,10 +282,19 @@ export function buildApp(opts: AppOptions): { app: Hono; payments: PaymentServic
   });
 
   // ---------- Save sync (lets the admin see match events) ----------
+  /** When each player's backup was last written (per function instance). */
+  const lastSave = new Map<string, number>();
   app.put('/api/saves/:userId', async (c) => {
     const state = (await body<GameState>(c)) as GameState;
-    if (!state || (state.version !== 1 && state.version !== 2) || typeof state.matches !== 'object') return c.json({ error: 'bad_save' }, 400);
-    await db.putSave(c.req.param('userId'), state, now());
+    if (!state || (state.version !== 1 && state.version !== 2) || typeof state.matches !== 'object' || !Array.isArray(state.seasons)) return c.json({ error: 'bad_save' }, 400);
+    const userId = c.req.param('userId');
+    // the same player at most every 20 s (older game versions send after every step)
+    const t = Date.now();
+    if ((lastSave.get(userId) ?? 0) > t - SAVE_EVERY_MS) return c.json({ ok: true, skipped: true });
+    lastSave.set(userId, t);
+    if (lastSave.size > 20_000) lastSave.clear();
+    // only the light copy is stored: no replays, no squads (engine serverCopy)
+    await db.putSave(userId, serverCopy(state), now());
     return c.json({ ok: true });
   });
 

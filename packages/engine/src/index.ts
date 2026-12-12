@@ -21,3 +21,4 @@ export * from './teamGrowth';
 export * from './leagues';
 export * from './transfers';
 export * from './seasonReport';
+export * from './serverCopy';

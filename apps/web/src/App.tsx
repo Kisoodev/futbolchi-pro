@@ -5,6 +5,7 @@ import { GrowthReveal, type GrowthData } from './components/GrowthReveal';
 import { AccountBadge } from './components/AccountBadge';
 import { tx, useLang } from './i18n';
 import { api } from './state/api';
+import { scheduleSync } from './state/sync';
 import { ADMIN_EVENT, openAdmin, verifiedAdminToken } from './state/admin';
 import { clearPending, getUserId, getUserName, introSeen, loadGame, loadPending, markIntroSeen, saveGame, savePending } from './state/store';
 import { IntroPlayer } from './intro/IntroPlayer';
@@ -140,7 +141,7 @@ export function App() {
   const update = (next: GameState) => {
     setGame(next);
     saveGame(next);
-    void api.syncSave(getUserId(), next);
+    scheduleSync(next);
   };
   // Hidden owner shortcut: Ctrl+Shift+A opens the admin panel (login is still required).
   useEffect(() => {

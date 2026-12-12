@@ -192,3 +192,18 @@ describe('admin players list: payments and light saves', () => {
     expect(urls[0]).not.toMatch(/state->matches/);
   });
 });
+
+describe('save backups', () => {
+  it('stores a light copy and skips a second write within 20 s', async () => {
+    const store = new JsonStore(null);
+    const { app } = buildApp({ store, provider: new MockPaymentProvider('x'), adminToken: TOKEN });
+    const game = gameWithMatches(3);
+    const first = (await app.inject({ method: 'PUT', url: '/api/saves/u9', payload: game })).json();
+    expect(first).toEqual({ ok: true });
+    const second = (await app.inject({ method: 'PUT', url: '/api/saves/u9', payload: game })).json();
+    expect(second).toMatchObject({ ok: true, skipped: true });
+    const saved = store.read((db) => db.saves.u9.state);
+    expect(Object.values(saved.clubs).every((c) => c.squad.length === 0)).toBe(true);
+    expect(Object.values(saved.matches).every((m) => !m.lineups)).toBe(true);
+  });
+});
