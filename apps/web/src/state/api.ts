@@ -7,15 +7,29 @@
 import type { GameState } from '@futbolchi/engine';
 
 export const API_BASE = (import.meta.env.VITE_API_BASE ?? '').trim().replace(/\/+$/, '');
+/**
+ * Some mobile networks cannot reach the API host. The game's own site proxies
+ * /api to the same server (vercel.json rewrites), so after a network failure
+ * every request goes through the game's own address instead.
+ */
+let viaSite = false;
 /** Full address of an API path such as "/api/stats". */
-export const apiUrl = (path: string) => API_BASE + path;
+export const apiUrl = (path: string) => (viaSite ? '' : API_BASE) + path;
 
 async function call<T>(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
-  const res = await fetch(apiUrl(url), {
+  const init: RequestInit = {
     method,
     headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
     body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  };
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(url), init);
+  } catch (err) {
+    if (viaSite || !API_BASE) throw err;
+    viaSite = true;
+    res = await fetch(apiUrl(url), init);
+  }
   if (!res.ok) throw new ApiError(res.status, `${method} ${url} → ${res.status}`);
   return (await res.json()) as T;
 }

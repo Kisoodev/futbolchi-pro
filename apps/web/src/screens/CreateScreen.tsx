@@ -31,7 +31,7 @@ import {
 } from '@futbolchi/engine';
 import { tx } from '../i18n';
 import { api } from '../state/api';
-import { getUserId } from '../state/store';
+import { getUserId, newId } from '../state/store';
 import { Avatar } from '../art/Avatar';
 import { BOOT_HEX, EYE_HEX, POSE_CYCLE, type Pose } from '../art/avatarRects';
 import { BootIcon, EyeIcon } from '../art/LookIcons';
@@ -235,7 +235,7 @@ export function CreateScreen({ name, onCreated }: Props) {
     if (validation || busy) return;
     setBusy(true);
     setError(null);
-    const personaId = crypto.randomUUID();
+    const personaId = newId();
     onCreated(newGame({ seed: randomSeed(), persona: { id: personaId, name, position, bonus, appearance: look } }));
   };
 
