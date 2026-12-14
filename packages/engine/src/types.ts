@@ -302,7 +302,19 @@ export interface Season {
 
 export type PersonaRole = 'start' | 'sub' | 'bench' | 'injured';
 
-export type MatchEventType = 'goal' | 'keyChance' | 'save' | 'card' | 'injury' | 'substitution';
+export type MatchEventType = 'goal' | 'keyChance' | 'save' | 'card' | 'injury' | 'substitution' | 'moment';
+
+/** The player's call when the persona faces a defender: take him on, pass forward, or play it back. */
+export type DuelPick = 'dribble' | 'pass' | 'back';
+/** Where the persona aims a shot (from the shooter's point of view). */
+export type ShotAim = 'left' | 'centre' | 'right';
+/** The n-th decision moment of a match and what the player chose. */
+export interface PersonaChoice {
+  n: number;
+  pick: DuelPick | ShotAim;
+}
+/** What came of a decision moment (shown in the feed). */
+export type MomentResult = 'beat' | 'lost' | 'fouled' | 'passed' | 'cut' | 'blocked' | 'wide';
 export type Side = 'home' | 'away';
 export type Actor = 'persona' | 'teammate' | 'opponent';
 
@@ -336,6 +348,8 @@ export interface MatchEvent {
     /** substitution: who went off and who came on. */
     out?: string;
     in?: string;
+    /** A decision moment of the persona (type 'moment'): what was chosen and what came of it. */
+    moment?: { kind: 'duel' | 'shot'; pick?: DuelPick | ShotAim; result?: MomentResult };
   };
   /** Index of the action in the v2 engine log (for the replay). */
   seq?: number;
@@ -444,6 +458,12 @@ export interface MatchPersonaInput {
   injuryRiskBonus: number;
   /** Instructions given during the match (the latest one whose minute has come counts). */
   orders?: PersonaOrder[];
+  /**
+   * Present (even empty) when the player decides the persona's big moments:
+   * the match then stops at them (docs/MATCH_ENGINE.md, decision moments).
+   * Matches played before this existed have none and replay as they were.
+   */
+  choices?: PersonaChoice[];
 }
 
 /** Is the buying club stronger than the persona's club, about the same, or weaker? */

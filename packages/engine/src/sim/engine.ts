@@ -15,7 +15,7 @@ import * as C from '../constants';
 import { effectiveStats } from '../positions';
 import { clamp, createRng, hashSeed, type Rng } from '../rng';
 import { REPLACE } from '../squadplay';
-import type { ClubStyle, MatchEvent, MatchLineup, MatchPersonaInput, PersonaMatchStats, PlayerMatchLine, Position, Side, SlotId } from '../types';
+import type { ClubStyle, DuelPick, MatchEvent, MatchLineup, MatchPersonaInput, MomentResult, PersonaMatchStats, PlayerMatchLine, Position, ShotAim, Side, SlotId } from '../types';
 import { MATCH_CONFIG as MC } from './config';
 import { toSimPlayer, type Attrs, type SimPlayer } from './players';
 import { dist, shapeSpot, toAttack, type Point } from './shape';
@@ -89,6 +89,12 @@ export interface SimEvent {
   xg?: number;
   outcome: Outcome;
   highlight?: boolean;
+  /**
+   * A decision moment of the persona (interactive matches): the n-th one, its
+   * kind, what was chosen (none: not decided yet, the engine played its own
+   * choice) and, for a shot, where the keeper dived.
+   */
+  decision?: { n: number; kind: 'duel' | 'shot'; pick?: DuelPick | ShotAim; dive?: ShotAim; odds?: Partial<Record<DuelPick, number>> };
 }
 
 export interface TeamMatchStats {
@@ -393,6 +399,26 @@ function blankPersonaStats(role: import('../types').PersonaRole): PersonaMatchSt
 }
 
 /** Plays a match with the possession-chain engine. */
+const round2 = (x: number) => Math.round(x * 100) / 100;
+const FORWARD_PASSES: ActionType[] = ['SHORT_PASS', 'THROUGH_BALL', 'CROSS', 'LONG_PASS'];
+
+/**
+ * The three choices of a duel moment from the options the engine sees: take
+ * the defender on (the dribble, made up if the engine did not consider one),
+ * the best forward pass, the safe ball back.
+ */
+export function duelOptions(options: Option[], s: Situation): Partial<Record<DuelPick, Option>> {
+  const best = (xs: Option[]) => xs.reduce<Option | undefined>((b, o) => (!b || o.utility > b.utility ? o : b), undefined);
+  const dribble =
+    best(options.filter((o) => o.type === 'DRIBBLE' || o.type === 'KNOCK_AND_RUN')) ??
+    ({ type: 'DRIBBLE', p: dribbleProbability(s.attrs, s.pressers.map((p) => p.attrs), false, s.spaceBehind), utility: 0, target: { x: Math.min(96, s.ball.x + 9), y: s.ball.y } } as Option);
+  const pass = best(options.filter((o) => FORWARD_PASSES.includes(o.type) && (o.type === 'CROSS' || (o.target?.x ?? 0) >= s.ball.x - 2)));
+  const back =
+    best(options.filter((o) => o.type === 'BACK_PASS')) ??
+    options.filter((o) => o.type === 'SHORT_PASS' && o.target && o.target.x < s.ball.x).sort((a, b) => b.p - a.p)[0];
+  return { dribble, pass, back };
+}
+
 export function runMatch(input: SimInput): SimResult {
   const rng: Rng = createRng(hashSeed(input.seed, 'v2'));
   const persona = input.persona ?? null;
@@ -470,9 +496,14 @@ export function runMatch(input: SimInput): SimResult {
     const ax = toAttack(side, pitchP.x);
     return { row: rowOf(ax), lane: laneOf(pitchP.y) };
   };
+  /** A decision moment waiting for the action it decides (attached by record). */
+  let decisionNext: SimEvent['decision'] | null = null;
   const record = (e: Omit<SimEvent, 't' | 'minute' | 'fromZone' | 'toZone'>): number => {
+    const decision = decisionNext;
+    decisionNext = null;
     log.push({
       ...e,
+      ...(decision ? { decision } : {}),
       probability: Math.round(e.probability * 1000) / 1000,
       ...(e.xg !== undefined ? { xg: Math.round(e.xg * 1000) / 1000 } : {}),
       t: Math.round(tk * MC.SECONDS_PER_TICK),
@@ -482,6 +513,17 @@ export function runMatch(input: SimInput): SimResult {
     });
     return log.length - 1;
   };
+
+  // ---- decision moments (only when the player decides: choices given, even empty)
+  const MM = MC.moments;
+  const interactive = !!persona && Array.isArray(persona.choices);
+  const picks = new Map((persona?.choices ?? []).map((c) => [c.n, c.pick]));
+  let momentN = 0;
+  let duelMoments = 0;
+  let shotMoments = 0;
+  let lastMomentMinute = -99;
+  /** Summary entries of moments, finished after the match from what happened. */
+  const momentEntries: { entry: (typeof summary)[number]; kind: 'duel' | 'shot' }[] = [];
 
   // ---- the persona's orders (the latest one whose minute has come)
   const orders = (persona?.orders ?? []).slice().sort((x, y) => x.from - y.from);
@@ -732,20 +774,60 @@ export function runMatch(input: SimInput): SimResult {
   };
 
   // ---- shots
-  const shoot = (shooter: Entry, a: Attrs, at: Point, pressure: number, opts: { header?: boolean; oneOnOne?: boolean; assister?: Entry | null; setPiece?: boolean; opponents?: string[] }): void => {
+  type ShotOpts = { header?: boolean; oneOnOne?: boolean; assister?: Entry | null; setPiece?: boolean; opponents?: string[] };
+  /** Pitch y of an aim, from the shooter's point of view (home attacks towards x = 100). */
+  const aimY = (side: Side, aim: ShotAim) => {
+    const off = aim === 'centre' ? 0 : aim === 'left' ? -5 : 5;
+    return 50 + (side === 'home' ? off : -off);
+  };
+  /** The persona's open-play shot is a decision moment when the player decides. */
+  const shoot = (shooter: Entry, a: Attrs, at: Point, pressure: number, opts: ShotOpts): void => {
+    const moment = interactive && shooter.p.persona && !opts.header && !opts.setPiece && shotMoments < MM.shotMax;
+    if (!moment) return shootInner(shooter, a, at, pressure, opts, null);
+    shotMoments++;
+    lastMomentMinute = minuteNow();
+    const n = ++momentN;
+    const pick = picks.get(n) as ShotAim | undefined;
+    const before = summary.length;
+    const seq = log.length;
+    let aim: { pick: ShotAim; dive: ShotAim } | null = null;
+    if (pick === 'left' || pick === 'centre' || pick === 'right') {
+      const gkE = keeperOf(other(shooter.side));
+      const read = gkE ? clamp((eff(gkE).GK_POS - MM.keeperRead.from) / MM.keeperRead.per, 0, MM.keeperRead.max) : 0;
+      const r = rng.next();
+      const dive: ShotAim = rng.chance(read) ? pick : r < MM.dive.left ? 'left' : r < MM.dive.left + MM.dive.centre ? 'centre' : 'right';
+      aim = { pick, dive };
+    }
+    decisionNext = { n, kind: 'shot', ...(aim ? aim : {}) };
+    shootInner(shooter, a, at, pressure, opts, aim);
+    // blocked or wide shots have no entry of their own: the moment gets one
+    if (summary.length === before && log[seq]) {
+      const entry = { minute: log[seq].minute, type: 'moment' as const, team: shooter.side, actor: 'persona' as const, detail: { player: shooter.p.name, moment: { kind: 'shot' as const, ...(aim ? { pick: aim.pick } : {}) } }, path: [at], seq };
+      summary.push(entry);
+      momentEntries.push({ entry, kind: 'shot' });
+    }
+  };
+
+  const shootInner = (shooter: Entry, a: Attrs, at: Point, pressure: number, opts: ShotOpts, aim: { pick: ShotAim; dive: ShotAim } | null): void => {
     const side = shooter.side;
     const def = other(side);
     const ax = { x: toAttack(side, at.x), y: at.y };
     const zone = shotZone(ax);
     const gkE = keeperOf(def);
     const gk = gkE ? eff(gkE) : NO_GK;
-    const pr = shotProbabilities(a, zone, pressure, gk, opts.header, opts.oneOnOne, shotRef);
+    const pr = { ...shotProbabilities(a, zone, pressure, gk, opts.header, opts.oneOnOne, shotRef) };
+    if (aim) {
+      const corner = aim.pick !== 'centre';
+      pr.onTarget = bounded(pr.onTarget * (corner ? MM.onTarget.corner : MM.onTarget.centre));
+      const guessed = aim.dive === aim.pick;
+      pr.goalIfOn = bounded(pr.goalIfOn * (guessed ? (corner ? MM.guessed.corner : MM.guessed.centre) : corner ? MM.beaten.corner : MM.beaten.centre));
+    }
     const line = lineOf(shooter.p, side, shooter.from);
     line.shots++;
     stats[side].shots++;
     const assister = opts.assister && opts.assister !== shooter ? opts.assister : null;
     if (assister) lineOf(assister.p, side, assister.from).keyPasses++;
-    const goalPt = { x: toAttack(side, 100), y: clamp(at.y + rng.range(-6, 6), 45, 55) };
+    const goalPt = { x: toAttack(side, 100), y: aim ? aimY(side, aim.pick) : clamp(at.y + rng.range(-6, 6), 45, 55) };
     const base = { side, playerId: shooter.p.id, opponentIds: opts.opponents ?? [], from: at, pressure: Math.min(2, pressure) as 0 | 1 | 2 };
     const type: EventType = opts.header ? 'HEADER' : 'SHOOT';
     const isPersonaShot = shooter.p.persona;
@@ -785,7 +867,7 @@ export function runMatch(input: SimInput): SimResult {
       // saved
       const catchP = clamp(MC.shotOutcome.catchBase + (gk.GK_HAN - 60) / 100, 0.1, 0.9);
       const caught = rng.chance(catchP);
-      const savePt = { x: toAttack(side, 97), y: clamp(at.y, 42, 58) };
+      const savePt = { x: toAttack(side, 97), y: aim ? aimY(side, aim.dive) : clamp(at.y, 42, 58) };
       const seq = record({ ...base, type, to: savePt, probability: pr.onTarget, xg: pr.onTarget * pr.goalIfOn, outcome: caught ? 'SAVED_CAUGHT' : 'SAVED_PARRIED', highlight: big });
       if (gkE) lineOf(gkE.p, def, gkE.from).saves++;
       if (isPersonaShot || personaAssist) personaStats!.keyChances++;
@@ -812,7 +894,8 @@ export function runMatch(input: SimInput): SimResult {
       summary.push({ minute: minuteNow(), type: 'keyChance', team: side, actor: actorFor(side, isPersonaShot), detail: { saved: false, ...named() }, path: [...chain.slice(-4), post], seq, highlight: true });
       return rebound(side, at);
     }
-    const wide = { x: toAttack(side, 100), y: rng.chance(0.5) ? rng.range(30, 42) : rng.range(58, 70) };
+    const wideLow = aim ? aimY(side, aim.pick) < 50 || (aim.pick === 'centre' && rng.chance(0.5)) : rng.chance(0.5);
+    const wide = { x: toAttack(side, 100), y: wideLow ? rng.range(30, 42) : rng.range(58, 70) };
     const seq = record({ ...base, type, to: wide, probability: pr.onTarget, xg: pr.onTarget * pr.goalIfOn, outcome: 'OFF_TARGET' });
     if (big && !opts.setPiece) {
       if (isPersonaShot || personaAssist) personaStats!.keyChances++;
@@ -1155,6 +1238,31 @@ export function runMatch(input: SimInput): SimResult {
       choice = options[i];
       break;
     }
+    // a decision moment: the persona faces a defender in the opponent's half (the player picks)
+    if (
+      interactive &&
+      holder.p.persona &&
+      pressure >= 1 &&
+      sit.ball.x >= MM.duelFrom &&
+      sit.ball.x <= MM.duelTo &&
+      choice.type !== 'SHOOT' &&
+      duelMoments < MM.duelMax &&
+      minuteNow() - lastMomentMinute >= MM.gap
+    ) {
+      const forced = duelOptions(options, sit);
+      if (forced.dribble && forced.pass && forced.back) {
+        duelMoments++;
+        lastMomentMinute = minuteNow();
+        const n = ++momentN;
+        const pick = picks.get(n) as DuelPick | undefined;
+        if (pick === 'dribble' || pick === 'pass' || pick === 'back') choice = { ...forced[pick]!, p: bounded(forced[pick]!.p + MM.focus) };
+        const odds = { dribble: round2(forced.dribble.p), pass: round2(forced.pass.p), back: round2(forced.back.p) };
+        decisionNext = { n, kind: 'duel', ...(pick ? { pick } : {}), odds };
+        const entry = { minute: minuteNow(), type: 'moment' as const, team: side, actor: 'persona' as const, detail: { player: holder.p.name, moment: { kind: 'duel' as const, ...(pick ? { pick } : {}) } }, path: [fromPitch], seq: log.length };
+        summary.push(entry);
+        momentEntries.push({ entry, kind: 'duel' });
+      }
+    }
     const oppIds = opps.slice(0, pressure).map((e) => e.p.id);
     const isPass = ['SHORT_PASS', 'BACK_PASS', 'LONG_PASS', 'THROUGH_BALL'].includes(choice.type);
     const quick = (choice.type === 'SHORT_PASS' || choice.type === 'BACK_PASS') && pressure === 0;
@@ -1376,6 +1484,20 @@ export function runMatch(input: SimInput): SimResult {
     personaStats.minutes = line?.minutes ?? 0;
     personaStats.rating = line ? line.rating : null;
     if (loadN > 0) personaStats.load = Math.round((loadSum / loadN) * 100) / 100;
+  }
+
+  // what came of each decision moment (its action's outcome)
+  for (const { entry, kind } of momentEntries) {
+    const a = log[entry.seq];
+    if (!a || !entry.detail?.moment) continue;
+    let result: MomentResult | undefined;
+    if (kind === 'shot') result = a.outcome === 'BLOCKED' ? 'blocked' : 'wide';
+    else if (a.type === 'DRIBBLE' || a.type === 'KNOCK_AND_RUN') result = a.outcome === 'BEAT' ? 'beat' : a.outcome === 'FOUL_WON' ? 'fouled' : 'lost';
+    else if (a.type === 'SHOOT' || a.type === 'HEADER') result = undefined;
+    else result = a.outcome === 'COMPLETE' || a.outcome === 'LOOSE_KEPT' ? 'passed' : 'cut';
+    const pick: DuelPick | ShotAim | undefined =
+      kind === 'shot' ? (a.decision?.pick as ShotAim | undefined) : a.type === 'DRIBBLE' || a.type === 'KNOCK_AND_RUN' ? 'dribble' : a.type === 'BACK_PASS' || (a.to && toAttack(a.side, a.to.x) < toAttack(a.side, a.from.x)) ? 'back' : 'pass';
+    entry.detail.moment = { kind, ...(pick ? { pick } : {}), ...(result ? { result } : {}) };
   }
 
   const events: MatchEvent[] = summary

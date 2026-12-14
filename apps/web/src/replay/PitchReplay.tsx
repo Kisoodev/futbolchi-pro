@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Appearance, Club, Match, MatchEvent, PersonaOrder, PitchPoint, Position } from '@futbolchi/engine';
+import type { Appearance, Club, Match, MatchEvent, PersonaChoice, PersonaOrder, PitchPoint, Position } from '@futbolchi/engine';
 import { tx } from '../i18n';
 import { eventText } from '../i18n/events';
 import { buildTimeline, frameAt, personaWindow, type Frame } from './timeline';
@@ -33,6 +33,8 @@ export interface ReplayProps {
   /** Live orders to the persona (v2 matches). */
   orders?: PersonaOrder[];
   onOrders?: (orders: PersonaOrder[]) => void;
+  /** Decision moments: the player's call (absent: the match plays through them). */
+  onChoice?: (choice: PersonaChoice) => void;
   onFinished?: () => void;
   /** Shown above / below the event feed in the side column. */
   sideTop?: ReactNode;

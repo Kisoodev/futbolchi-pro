@@ -308,6 +308,7 @@ export const en: Messages = {
   },
   eventIcons: {
     goal: '⚽',
+    moment: '⚡',
     keyChance: '🎯',
     save: '🧤',
     card: '🟨',

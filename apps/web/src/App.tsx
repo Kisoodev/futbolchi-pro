@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { answerWindow, currentSeason, openSeason, playMatchDay, sortTable, startNextSeason, trainDay, type GameState, type PersonaOrder, type TrainingId } from '@futbolchi/engine';
+import { answerWindow, currentSeason, openSeason, playMatchDay, sortTable, startNextSeason, trainDay, type GameState, type PersonaChoice, type PersonaOrder, type TrainingId } from '@futbolchi/engine';
 import { MatchResult } from './components/MatchResult';
 import { GrowthReveal, type GrowthData } from './components/GrowthReveal';
 import { AccountBadge } from './components/AccountBadge';
@@ -104,14 +104,15 @@ export function App() {
   /** Match-day growth waits until the match has been watched. */
   const [afterMatch, setAfterMatch] = useState<GrowthData | null>(null);
   /** The state before the match day and the orders given so far (the match is played again when they change). */
-  const [matchRun, setMatchRun] = useState<{ base: GameState; orders: PersonaOrder[] } | null>(null);
+  const [matchRun, setMatchRun] = useState<{ base: GameState; orders: PersonaOrder[]; choices: PersonaChoice[] } | null>(null);
 
   /** The persona's club's place in its league table. */
   const placeIn = (g: GameState) => sortTable(currentSeason(g).table, g.clubs).findIndex((r) => r.clubId === g.persona.clubId) + 1;
 
   /** Plays the match day (again, when the orders change) and keeps the growth to show afterwards. */
-  const runMatchDay = (game: GameState, orders: PersonaOrder[]) => {
-    const r = playMatchDay(game, { orders });
+  const runMatchDay = (game: GameState, orders: PersonaOrder[], choices: PersonaChoice[]) => {
+    // choices (even none yet): the player decides the persona's big moments
+    const r = playMatchDay(game, { orders, choices });
     update(r.state);
     const ps = r.state.matches[r.matchId]?.personaStats;
     const played = (ps?.minutes ?? 0) > 0;
@@ -266,11 +267,20 @@ export function App() {
           state={game}
           matchId={route.matchId}
           orders={matchRun?.orders ?? []}
+          onChoice={
+            matchRun
+              ? (choice) => {
+                  const choices = [...matchRun.choices.filter((c) => c.n !== choice.n), choice];
+                  setMatchRun({ ...matchRun, choices });
+                  runMatchDay(matchRun.base, matchRun.orders, choices);
+                }
+              : undefined
+          }
           onOrders={
             matchRun
               ? (orders) => {
                   setMatchRun({ ...matchRun, orders });
-                  runMatchDay(matchRun.base, orders);
+                  runMatchDay(matchRun.base, orders, matchRun.choices);
                 }
               : undefined
           }
@@ -315,8 +325,8 @@ export function App() {
               onOpenSeason={() => update(openSeason(game))}
               onWindow={(clubId) => update(answerWindow(game, clubId))}
               onPlayMatch={() => {
-                const r = runMatchDay(game, []);
-                setMatchRun({ base: game, orders: [] });
+                const r = runMatchDay(game, [], []);
+                setMatchRun({ base: game, orders: [], choices: [] });
                 setHubView('week');
                 setRoute({ name: 'match', matchId: r.matchId });
               }}

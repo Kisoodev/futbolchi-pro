@@ -356,6 +356,7 @@ export const uz = {
   },
   eventIcons: {
     goal: '⚽',
+    moment: '⚡',
     keyChance: '🎯',
     save: '🧤',
     card: '🟨',

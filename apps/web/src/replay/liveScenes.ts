@@ -316,7 +316,10 @@ export function pitchAt(scene: Scene, j: number, k: number): PitchState | null {
     for (const [id, r] of scene.roster)
       if (r.slot === 'GK' && r.side !== a.side) {
         const p = players.get(id)!;
-        players.set(id, { x: p.x, y: lerp(p.y, Math.min(56, Math.max(44, to.y)), f) });
+        // after a decision moment the keeper dives where he guessed, right or wrong
+        const dive = a.decision?.dive;
+        const gy = dive ? 50 + (dive === 'centre' ? 0 : (dive === 'left' ? -5 : 5) * (a.side === 'home' ? 1 : -1)) : to.y;
+        players.set(id, { x: p.x, y: lerp(p.y, Math.min(56, Math.max(44, gy)), f) });
       }
   }
   return { ball, lift, players, holder: k < 0.5 ? s.holder : e.holder };

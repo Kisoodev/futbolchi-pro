@@ -1,5 +1,6 @@
 import type { Club, Match, MatchEvent } from '@futbolchi/engine';
 import { tx } from './index';
+import { momentTexts } from './moments';
 
 /** Human-readable line for a match event, in the current language (with player names when known). */
 export function eventText(e: MatchEvent, m: Match, clubs: Record<string, Club>, personaName: string): string {
@@ -29,5 +30,7 @@ export function eventText(e: MatchEvent, m: Match, clubs: Record<string, Club>, 
         return d.in ? tx.ev.subOutFor(personaName, d.in) : tx.ev.subOut(personaName);
       }
       return d.in && d.out ? tx.ev.subSwap(club, d.out, d.in) : tx.ev.subTeam(club);
+    case 'moment':
+      return momentTexts().result(me ? personaName : d.player ?? club, d.moment?.pick, d.moment?.result);
   }
 }

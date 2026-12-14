@@ -159,6 +159,30 @@ export const MATCH_CONFIG = {
       { lean: { DRIBBLE: 1.4, KNOCK_AND_RUN: 1.4, SHOOT: 1.15, SHORT_PASS: 0.9 } },
     ],
   },
+  /**
+   * Decision moments (when the player decides): the persona facing a defender
+   * in the opponent's half, and the persona's open-play shots. The aim of a
+   * shot against the keeper's dive: a corner is harder to hit but beats a
+   * keeper who went the other way; the keeper reads some shots (better
+   * positioning reads more). Close to neutral on average.
+   */
+  moments: {
+    duelMax: 3,
+    shotMax: 4,
+    /** Minutes between two moments. */
+    gap: 7,
+    /** Where a duel can happen (attack frame x). */
+    duelFrom: 50,
+    duelTo: 84,
+    keeperRead: { from: 40, per: 160, max: 0.35 },
+    dive: { left: 0.42, centre: 0.16, right: 0.42 },
+    onTarget: { corner: 0.92, centre: 1.06 },
+    /** p(goal | on target) multipliers: the keeper guessed it, or went the other way. */
+    guessed: { corner: 0.6, centre: 0.35 },
+    beaten: { corner: 1.9, centre: 1.5 },
+    /** The player's own call is made with full focus: its success chance goes up a little. */
+    focus: 0.04,
+  },
   /** The main character takes fewer knocks and cards than other players (less luck-based setbacks). */
   persona: { injuryMul: 0.5, cardMul: 0.5 },
   /** Player match rating (all players). */

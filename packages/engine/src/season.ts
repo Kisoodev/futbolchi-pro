@@ -22,6 +22,7 @@ import { ensureLeagues, playOtherLeagues, tierClubIds } from './leagues';
 import { makeOffers, offeredRole, openWinterWindow, personaMatchRole, reviewRole } from './transfers';
 import type {
   PersonaOrder,
+  PersonaChoice,
   Club,
   GameState,
   LeagueLeader,
@@ -225,7 +226,7 @@ export interface MatchDayResult extends WeekResult {
  * app plays the match day again from the same state when they change (the
  * engine is deterministic, so everything before the order's minute stays the same).
  */
-export function playMatchDay(state: GameState, opts: { orders?: PersonaOrder[] } = {}): MatchDayResult {
+export function playMatchDay(state: GameState, opts: { orders?: PersonaOrder[]; choices?: PersonaChoice[] } = {}): MatchDayResult {
   if (state.phase !== 'training') throw new Error('season is over; start the next season');
   if (dayOf(state) !== 'match') throw new Error('train first: today is training day');
   // older saves get the other leagues' tables now (caught up to this week)
@@ -251,7 +252,7 @@ export function playMatchDay(state: GameState, opts: { orders?: PersonaOrder[] }
     // the persona's league is played by the possession-chain engine with both clubs' XIs; other leagues use the quick engine
     const myLeague = state.clubs[fx.homeId].tier === state.clubs[persona.clubId].tier;
     const lineups = myLeague ? weekLineups(state, fx.homeId, fx.awayId) : undefined;
-    const simPersona = involved ? { side, position: persona.position, stats: persona.stats, fatigue: persona.fatigue, role, injuryRiskBonus, ...(opts.orders?.length ? { orders: opts.orders } : {}) } : null;
+    const simPersona = involved ? { side, position: persona.position, stats: persona.stats, fatigue: persona.fatigue, role, injuryRiskBonus, ...(opts.orders?.length ? { orders: opts.orders } : {}), ...(opts.choices ? { choices: opts.choices } : {}) } : null;
     const result = simulateMatch({
       matchId: fx.matchId,
       seed,

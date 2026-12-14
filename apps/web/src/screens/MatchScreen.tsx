@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { GameState, PersonaOrder } from '@futbolchi/engine';
+import type { GameState, PersonaChoice, PersonaOrder } from '@futbolchi/engine';
 import { tx } from '../i18n';
 import { PitchReplay } from '../replay/PitchReplay';
 import { CoachGuide } from '../coach/CoachGuide';
@@ -12,9 +12,11 @@ interface Props {
   /** The orders given to the persona so far, and how to give new ones (the match is played again). */
   orders?: PersonaOrder[];
   onOrders?: (orders: PersonaOrder[]) => void;
+  /** The player's call at a decision moment (the match is played again from it). */
+  onChoice?: (choice: PersonaChoice) => void;
 }
 
-export function MatchScreen({ state, matchId, onContinue, orders, onOrders }: Props) {
+export function MatchScreen({ state, matchId, onContinue, orders, onOrders, onChoice }: Props) {
   const match = state.matches[matchId];
   const [finished, setFinished] = useState(false);
   const onFinished = useCallback(() => setFinished(true), []);
@@ -30,6 +32,7 @@ export function MatchScreen({ state, matchId, onContinue, orders, onOrders }: Pr
         personaLook={state.persona.appearance}
         orders={orders}
         onOrders={onOrders}
+        onChoice={onChoice}
         onFinished={onFinished}
         sideBottom={
           <div className="match-foot">
