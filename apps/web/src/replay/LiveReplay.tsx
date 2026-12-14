@@ -3,7 +3,7 @@
  * actions that led to it, with all 22 players — small faces, names, kits —
  * moving in their team shape. The persona is drawn in gold.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   constants,
   HAIR_COLORS,
@@ -28,14 +28,14 @@ import { tx } from '../i18n';
 import { eventText } from '../i18n/events';
 import { replayTexts } from '../i18n/replay';
 import { progressTexts } from '../i18n/progress';
-import { drawAvatar, headBox, SKIN_HEX } from '../art/avatarRects';
+import { drawAvatar, HAIR_HEX, headBox, SKIN_HEX } from '../art/avatarRects';
 import { kitStroke, matchKits, paintShirt } from './kits';
 import { buildScenes, liveFrameAt, livePlayers, ownerBefore, pitchAt, rebuildLog, type LivePlayer, type PitchState, type Scene } from './liveScenes';
 import { COLORS, drawPitchBase, PIXEL_FONT, SPEEDS, useFitPitch, type ReplayProps } from './PitchReplay';
 import { Crest } from '../components/Crest';
 import { uiTexts } from '../i18n/ui';
 import { IconPause, IconPlay, IconSkip } from '../components/icons';
-import { MomentAsk } from './MomentAsk';
+import { MomentScene, type SceneFigure, type SceneResult } from './MomentScene';
 
 const GK_KITS = ['#ffd23f', '#ff7a1a'];
 
@@ -81,6 +81,8 @@ function headSprite(cache: HeadCache, p: LivePlayer, look: Appearance, kit: stri
 
 /** How far the pitch zooms in on a decision moment (keep in sync with .pitch-wrap.asking in redesign.css). */
 const ZOOM = 1.5;
+/** Shirt numbers by slot (the scene shows them big). */
+const SHIRT_NUMBER: Record<string, number> = { GK: 1, RB: 2, LB: 3, LCB: 4, RCB: 5, CDM: 6, RW: 7, CM: 8, ST: 9, CAM: 10, LW: 11 };
 
 export function LiveReplay({ match, clubs, personaName, personaLook, onFinished, sideTop, sideBottom, hold = false, orders = [], onOrders, onChoice }: ReplayProps) {
   const rt = replayTexts();
@@ -155,10 +157,29 @@ export function LiveReplay({ match, clubs, personaName, personaLook, onFinished,
   const choose = (pick: PersonaChoice['pick']) => {
     if (!asking || !onChoice) return;
     answered.current.add(asking.a.decision!.n);
+    // the match is played again with the pick; the scene shows what came of it
     onChoice({ n: asking.a.decision!.n, pick });
+  };
+  /** What came of the answered moment (from the match played again). */
+  const sceneResult = useMemo((): SceneResult | null => {
+    if (!asking) return null;
+    const a = log.find((x) => x.decision?.n === asking.a.decision!.n && x.decision.pick);
+    if (!a) return null;
+    const pick = a.decision!.pick!;
+    if (a.decision!.kind === 'shot') {
+      const outcome = a.outcome === 'GOAL' ? 'goal' : a.outcome === 'SAVED_CAUGHT' || a.outcome === 'SAVED_PARRIED' ? 'saved' : a.outcome === 'BLOCKED' ? 'blocked' : 'wide';
+      return { kind: 'shot', pick: pick as SceneResult['pick'] as never, outcome, dive: a.decision!.dive };
+    }
+    const outcome =
+      a.type === 'DRIBBLE' || a.type === 'KNOCK_AND_RUN'
+        ? a.outcome === 'BEAT' ? 'beat' : a.outcome === 'FOUL_WON' ? 'fouled' : 'lost'
+        : a.outcome === 'COMPLETE' || a.outcome === 'LOOSE_KEPT' ? 'passed' : 'cut';
+    return { kind: 'duel', pick: pick as never, outcome };
+  }, [asking, log]);
+  const sceneDone = useCallback(() => {
     setAsking(null);
     setPlaying(true);
-  };
+  }, []);
 
   const frame = liveFrameAt(scenes, t);
   const scene: Scene | undefined = scenes[frame.sceneIndex];
@@ -250,13 +271,27 @@ export function LiveReplay({ match, clubs, personaName, personaLook, onFinished,
   const feed = visible.map((e, i) => ({ e, i })).filter(({ e }) => tab !== 'key' || isKey(e));
   const hidden = visible.length - visible.filter(isKey).length;
   const half: 1 | 2 = minute > 45 ? 2 : 1;
-  const askOpponent = (() => {
+  const askOppId = (() => {
     if (!asking) return '';
     const a = asking.a;
-    if (asking.a.decision!.kind === 'duel') return players.get(a.opponentIds[0] ?? '')?.name ?? '…';
-    for (const [id, r] of asking.scene.roster) if (r.slot === 'GK' && r.side !== a.side) return players.get(id)?.name ?? '…';
-    return '…';
+    if (a.decision!.kind === 'duel' && a.opponentIds[0]) return a.opponentIds[0];
+    // no one closing in (or a shot): the nearest defender / the keeper
+    for (const [id, r] of asking.scene.roster) if (r.side !== a.side && (a.decision!.kind === 'shot' ? r.slot === 'GK' : r.slot === 'LCB' || r.slot === 'RCB')) return id;
+    return '';
   })();
+  const sceneKits = matchKits(home, away);
+  const figureOf = (side: Side, id: string): SceneFigure => {
+    const look = looks.get(id);
+    const slot = asking?.scene.roster.get(id)?.slot;
+    const p = players.get(id);
+    return {
+      name: p?.persona ? personaName : p?.name ?? '…',
+      kit: sceneKits[side],
+      skin: look ? SKIN_HEX[look.skinTone] : '#c98e60',
+      hair: look ? HAIR_HEX[look.hairColor] : '#2b1d14',
+      number: slot ? SHIRT_NUMBER[slot] : 17,
+    };
+  };
   // zoom in on the moment (the ball), in % of the pitch
   const zoomAt = asking ? { x: Math.min(85, Math.max(15, asking.a.from.x)), y: Math.min(80, Math.max(20, asking.a.from.y)) } : null;
 
@@ -310,7 +345,16 @@ export function LiveReplay({ match, clubs, personaName, personaLook, onFinished,
           </div>
         </div>
         {asking && (
-          <MomentAsk kind={asking.a.decision!.kind} opponent={askOpponent} odds={asking.a.decision!.odds} onPick={choose} />
+          <MomentScene
+            kind={asking.a.decision!.kind}
+            minute={asking.a.minute}
+            me={figureOf(asking.a.side, meId)}
+            opp={figureOf(asking.a.side === 'home' ? 'away' : 'home', askOppId)}
+            odds={asking.a.decision!.odds}
+            result={sceneResult}
+            onPick={choose}
+            onDone={sceneDone}
+          />
         )}
         <div className={`play-controls ${asking ? 'hidden' : ''}`}>
           <button type="button" onClick={() => (done ? restart() : setPlaying(!playing))}>

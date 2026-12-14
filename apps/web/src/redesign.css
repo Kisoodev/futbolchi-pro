@@ -769,3 +769,97 @@ button.ma-aim:active:not(:disabled) { transform: none; box-shadow: none; backgro
   .pitch-wrap canvas.pitch, .moment-ask, .ma-spot { transition: none; animation: none; }
 }
 @media (min-width: 900px) { .moment-ask { width: 100%; max-width: 680px; margin: 10px auto 0; } .moment-ask.shot .ma-goal { height: 96px; } }
+
+/* =====================================================================
+ * Decision moment: the full-screen scene
+ * ===================================================================== */
+.moment-scene { position: fixed; inset: 0; z-index: 80; background: #0b1726; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; animation: ms-in 0.35s ease; }
+@keyframes ms-in { from { opacity: 0; transform: scale(1.08); } }
+.ms-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ms-art g.ms-me, .ms-art g.ms-opp, .ms-art g.ms-ball, .ms-art g.ms-keeper, .ms-art g.ms-target { transform-box: fill-box; transform-origin: center; }
+.ms-minute { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 16px; padding: 6px 16px; border: 3px solid #e3b23c; border-radius: 12px; background: #0b1726; color: var(--n-sun); font: 800 1.5rem var(--body); font-variant-numeric: tabular-nums; z-index: 2; }
+.ms-panel { position: relative; z-index: 2; margin: 0 auto; width: 100%; max-width: 560px; padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #fff; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.45); animation: ma-in 0.35s 0.15s ease both; }
+.ms-panel .ma-text { margin-bottom: 10px; }
+.ms-you { margin: 8px 0 0; text-align: center; font-size: 0.74rem; font-weight: 700; color: var(--n-muted); }
+.ms-aims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+button.ms-aim { min-height: 58px; border: 0; border-radius: 14px; background: var(--n-green); color: #fff; font: 800 1.02rem var(--body); box-shadow: 0 4px 0 var(--n-green-dark); cursor: pointer; }
+button.ms-aim:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--n-green-dark); }
+button.ms-aim:disabled, button.ma-choice:disabled { opacity: 1; cursor: default; }
+button.ms-aim.on, button.ma-choice.on { outline: 4px solid var(--n-sun); outline-offset: 2px; }
+.moment-scene.waiting .ms-panel { opacity: 0.85; }
+.ms-caption { position: absolute; left: 0; right: 0; top: 30%; z-index: 3; margin: 0; text-align: center; font: 700 clamp(2.2rem, 11vw, 4rem)/1.05 var(--pixel); color: var(--n-sun); text-shadow: 0 4px 0 #0b1726, 0 0 24px rgba(0, 0, 0, 0.6); animation: ms-pop 0.5s 0.95s cubic-bezier(0.2, 1.6, 0.4, 1) both; padding: 0 16px; }
+.ms-caption.bad { color: #fff; }
+@keyframes ms-pop { from { opacity: 0; transform: scale(0.4); } }
+.ms-confetti { position: absolute; inset: 0; z-index: 2; pointer-events: none; background:
+  linear-gradient(var(--n-sun), var(--n-sun)) 10% 10% / 10px 10px no-repeat, linear-gradient(#7fd146, #7fd146) 22% 0% / 8px 8px no-repeat,
+  linear-gradient(#fff, #fff) 35% 6% / 8px 8px no-repeat, linear-gradient(#e64980, #e64980) 50% 2% / 10px 10px no-repeat,
+  linear-gradient(var(--n-sun), var(--n-sun)) 64% 8% / 8px 8px no-repeat, linear-gradient(#7fd146, #7fd146) 78% 3% / 10px 10px no-repeat,
+  linear-gradient(#fff, #fff) 90% 9% / 8px 8px no-repeat, linear-gradient(#e64980, #e64980) 5% 4% / 8px 8px no-repeat;
+  animation: ms-fall 1.8s 1s ease-in both; }
+@keyframes ms-fall { from { transform: translateY(-10%); opacity: 1; } to { transform: translateY(70%); opacity: 0; } }
+
+/* waiting for the pick: everyone ready, the targets pulse */
+.moment-scene.ask .ms-me { animation: ms-breathe 1.6s ease-in-out infinite; }
+.moment-scene.ask .ms-opp { animation: ms-sway 1.4s ease-in-out infinite; }
+.moment-scene.ask .ms-ball { animation: ms-bounce 0.9s ease-in-out infinite; }
+.moment-scene.ask .ms-target { animation: ms-target 0.9s ease-in-out infinite; }
+@keyframes ms-breathe { 50% { transform: translateY(-4px); } }
+@keyframes ms-sway { 50% { transform: translateX(-10px); } }
+@keyframes ms-bounce { 50% { transform: translateY(-6px); } }
+@keyframes ms-target { 50% { transform: scale(1.25); } }
+
+/* the result: the duel */
+.moment-scene.play .ms-me, .moment-scene.play .ms-opp, .moment-scene.play .ms-ball, .moment-scene.play .ms-keeper { animation-duration: 1.15s; animation-timing-function: cubic-bezier(0.3, 0.7, 0.3, 1); animation-fill-mode: forwards; }
+.res-beat .ms-me { animation-name: ms-run-past; }
+.res-beat .ms-ball { animation-name: ms-ball-past; }
+.res-beat .ms-opp { animation-name: ms-fall-over; }
+@keyframes ms-run-past { to { transform: translate(190px, -190px) scale(0.55); } }
+@keyframes ms-ball-past { to { transform: translate(110px, -170px) scale(0.55); } }
+@keyframes ms-fall-over { to { transform: translate(-60px, 60px) rotate(-75deg); } }
+.res-lost .ms-opp { animation-name: ms-lunge; }
+.res-lost .ms-ball { animation-name: ms-ball-taken; }
+@keyframes ms-lunge { to { transform: translate(-60px, 120px) scale(1.12); } }
+@keyframes ms-ball-taken { to { transform: translate(-30px, -90px) scale(0.8); } }
+.res-fouled .ms-opp { animation-name: ms-lunge; }
+.res-fouled .ms-me { animation-name: ms-tumble; }
+@keyframes ms-tumble { to { transform: translate(40px, 50px) rotate(22deg); } }
+.res-passed.pick-pass .ms-ball, .res-cut.pick-pass .ms-ball { animation-name: ms-pass-forward; }
+.res-passed.pick-back .ms-ball, .res-cut.pick-back .ms-ball { animation-name: ms-pass-back; }
+.res-cut .ms-opp { animation-name: ms-step-in; }
+@keyframes ms-pass-forward { to { transform: translate(170px, -280px) scale(0.3); } }
+@keyframes ms-pass-back { to { transform: translate(-260px, -30px) scale(0.7); } }
+@keyframes ms-step-in { to { transform: translate(40px, 30px); } }
+/* the result: the shot (ball to the aim, the keeper to where he guessed) */
+.shot.pick-left .ms-ball { animation-name: ms-shot-left; }
+.shot.pick-centre .ms-ball { animation-name: ms-shot-centre; }
+.shot.pick-right .ms-ball { animation-name: ms-shot-right; }
+.shot.res-wide.pick-left .ms-ball { animation-name: ms-wide-left; }
+.shot.res-wide.pick-centre .ms-ball { animation-name: ms-wide-high; }
+.shot.res-wide.pick-right .ms-ball { animation-name: ms-wide-right; }
+.shot.res-blocked .ms-ball { animation-name: ms-blocked; }
+@keyframes ms-shot-left { to { transform: translate(-136px, -322px) scale(0.32); } }
+@keyframes ms-shot-centre { to { transform: translate(-33px, -340px) scale(0.32); } }
+@keyframes ms-shot-right { to { transform: translate(70px, -322px) scale(0.32); } }
+@keyframes ms-wide-left { to { transform: translate(-215px, -350px) scale(0.3); } }
+@keyframes ms-wide-high { to { transform: translate(-33px, -420px) scale(0.3); } }
+@keyframes ms-wide-right { to { transform: translate(150px, -350px) scale(0.3); } }
+@keyframes ms-blocked { 50% { transform: translate(-20px, -150px) scale(0.6); } to { transform: translate(-90px, -60px) scale(0.75); } }
+.play.dive-left .ms-keeper { animation-name: ms-dive-left; }
+.play.dive-right .ms-keeper { animation-name: ms-dive-right; }
+.play.dive-centre .ms-keeper { animation-name: ms-dive-centre; }
+@keyframes ms-dive-left { to { transform: translate(-190px, 50px) rotate(-75deg); } }
+@keyframes ms-dive-right { to { transform: translate(190px, 50px) rotate(75deg); } }
+@keyframes ms-dive-centre { 50% { transform: translateY(-40px); } to { transform: translateY(-10px); } }
+.shot.play .ms-me { animation-name: ms-strike; }
+@keyframes ms-strike { 30% { transform: translate(18px, -8px) rotate(4deg); } to { transform: translate(8px, 0); } }
+@media (min-width: 900px) {
+  /* PC: the scene in the middle, the choices beside it */
+  .moment-scene { flex-direction: row; align-items: center; justify-content: center; gap: 28px; padding: 24px; }
+  .ms-art { position: relative; inset: auto; width: auto; height: min(100%, 860px); aspect-ratio: 390 / 760; border-radius: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+  .ms-panel { width: 400px; max-width: 400px; margin: 0; border-radius: 22px; padding: 18px; }
+  .ms-minute { top: 24px; right: 24px; }
+  .ms-caption { top: 26%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moment-scene, .moment-scene * { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
+}

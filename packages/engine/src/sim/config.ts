@@ -161,27 +161,27 @@ export const MATCH_CONFIG = {
   },
   /**
    * Decision moments (when the player decides): the persona facing a defender
-   * in the opponent's half, and the persona's open-play shots. The aim of a
-   * shot against the keeper's dive: a corner is harder to hit but beats a
-   * keeper who went the other way; the keeper reads some shots (better
-   * positioning reads more). Close to neutral on average.
+   * anywhere past their own third, and every open-play shot of the persona.
+   * The persona is the hero: the player's own call is made with full focus
+   * (a dribble beats the defender far more often), and a shot aimed away from
+   * where the keeper dived is always a goal; a keeper who guessed right can
+   * still be beaten, but rarely.
    */
   moments: {
-    duelMax: 3,
-    shotMax: 4,
-    /** Minutes between two moments. */
-    gap: 7,
+    duelMax: 10,
+    shotMax: 8,
+    /** Minutes between two duels (a shot may follow at once). */
+    gap: 2,
     /** Where a duel can happen (attack frame x). */
-    duelFrom: 50,
-    duelTo: 84,
-    keeperRead: { from: 40, per: 160, max: 0.35 },
-    dive: { left: 0.42, centre: 0.16, right: 0.42 },
-    onTarget: { corner: 0.92, centre: 1.06 },
-    /** p(goal | on target) multipliers: the keeper guessed it, or went the other way. */
-    guessed: { corner: 0.6, centre: 0.35 },
-    beaten: { corner: 1.9, centre: 1.5 },
-    /** The player's own call is made with full focus: its success chance goes up a little. */
-    focus: 0.04,
+    duelFrom: 30,
+    duelTo: 90,
+    keeperRead: { from: 40, per: 200, max: 0.25 },
+    dive: { left: 0.4, centre: 0.2, right: 0.4 },
+    /** The keeper guessed it: on target and p(goal | on target) multipliers. */
+    onTarget: { corner: 0.95, centre: 1.05 },
+    guessed: { corner: 0.5, centre: 0.3 },
+    /** Success chance added to the player's own call. */
+    focus: { dribble: 0.22, pass: 0.12, back: 0.06 },
   },
   /** The main character takes fewer knocks and cards than other players (less luck-based setbacks). */
   persona: { injuryMul: 0.5, cardMul: 0.5 },

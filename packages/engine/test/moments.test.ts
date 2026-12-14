@@ -75,6 +75,25 @@ describe('decision moments', () => {
     let total = 0;
     for (let seed = 1; seed <= 12; seed++) total += logOf(matchDay(seed), []).log.filter((a) => a.decision).length;
     expect(total / 12).toBeGreaterThan(1);
-    expect(total / 12).toBeLessThanOrEqual(7);
+    expect(total / 12).toBeLessThanOrEqual(18);
+  });
+});
+
+describe('the persona is the hero at moments', () => {
+  it('a shot away from where the keeper dived is always a goal', () => {
+    let checked = 0;
+    for (let seed = 1; seed < 80 && checked < 6; seed++) {
+      const s = matchDay(seed);
+      const first = logOf(s, []).log.find((a) => a.decision?.kind === 'shot');
+      if (!first) continue;
+      for (const aim of ['left', 'centre', 'right'] as const) {
+        const shot = logOf(s, [{ n: first.decision!.n, pick: aim }]).log.find((a) => a.decision?.n === first.decision!.n)!;
+        if (shot.decision!.dive !== aim) {
+          expect(shot.outcome).toBe('GOAL');
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });

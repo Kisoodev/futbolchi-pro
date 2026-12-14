@@ -818,9 +818,15 @@ export function runMatch(input: SimInput): SimResult {
     const pr = { ...shotProbabilities(a, zone, pressure, gk, opts.header, opts.oneOnOne, shotRef) };
     if (aim) {
       const corner = aim.pick !== 'centre';
-      pr.onTarget = bounded(pr.onTarget * (corner ? MM.onTarget.corner : MM.onTarget.centre));
-      const guessed = aim.dive === aim.pick;
-      pr.goalIfOn = bounded(pr.goalIfOn * (guessed ? (corner ? MM.guessed.corner : MM.guessed.centre) : corner ? MM.beaten.corner : MM.beaten.centre));
+      if (aim.dive === aim.pick) {
+        // the keeper guessed it: a hard save, sometimes beaten anyway
+        pr.onTarget = bounded(pr.onTarget * (corner ? MM.onTarget.corner : MM.onTarget.centre));
+        pr.goalIfOn = bounded(pr.goalIfOn * (corner ? MM.guessed.corner : MM.guessed.centre));
+      } else {
+        // the keeper went the other way: always a goal
+        pr.onTarget = 1;
+        pr.goalIfOn = 1;
+      }
     }
     const line = lineOf(shooter.p, side, shooter.from);
     line.shots++;
@@ -837,7 +843,8 @@ export function runMatch(input: SimInput): SimResult {
 
     // blocked before it gets anywhere
     const pBlock = opts.header || opts.setPiece ? 0 : bounded(MC.shotOutcome.blockBase + MC.shotOutcome.blockPerPressure * pressure);
-    if (pressure > 0 && rng.chance(pBlock)) {
+    // an aimed shot (the player's call) is never blocked
+    if (pressure > 0 && !aim && rng.chance(pBlock)) {
       const seq = record({ ...base, type, to: { x: toAttack(side, ax.x + 3), y: at.y }, probability: pr.onTarget, xg: pr.onTarget * pr.goalIfOn, outcome: 'BLOCKED' });
       if (isPersonaShot || personaAssist) personaStats!.keyChances++;
       void seq;
@@ -1255,8 +1262,9 @@ export function runMatch(input: SimInput): SimResult {
         lastMomentMinute = minuteNow();
         const n = ++momentN;
         const pick = picks.get(n) as DuelPick | undefined;
-        if (pick === 'dribble' || pick === 'pass' || pick === 'back') choice = { ...forced[pick]!, p: bounded(forced[pick]!.p + MM.focus) };
-        const odds = { dribble: round2(forced.dribble.p), pass: round2(forced.pass.p), back: round2(forced.back.p) };
+        if (pick === 'dribble' || pick === 'pass' || pick === 'back') choice = { ...forced[pick]!, p: bounded(forced[pick]!.p + MM.focus[pick]) };
+        // the chances shown are those of the player's own call (with the focus bonus)
+        const odds = { dribble: round2(bounded(forced.dribble.p + MM.focus.dribble)), pass: round2(bounded(forced.pass.p + MM.focus.pass)), back: round2(bounded(forced.back.p + MM.focus.back)) };
         decisionNext = { n, kind: 'duel', ...(pick ? { pick } : {}), odds };
         const entry = { minute: minuteNow(), type: 'moment' as const, team: side, actor: 'persona' as const, detail: { player: holder.p.name, moment: { kind: 'duel' as const, ...(pick ? { pick } : {}) } }, path: [fromPitch], seq: log.length };
         summary.push(entry);

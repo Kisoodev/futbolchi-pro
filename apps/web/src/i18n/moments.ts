@@ -18,9 +18,12 @@ export interface MomentTexts {
   /** The feed line of a moment. */
   result: (name: string, pick: DuelPick | ShotAim | undefined, result: MomentResult | undefined) => string;
   icon: string;
+  /** The big word over the scene once it has played. */
+  caption: Record<'beat' | 'lost' | 'fouled' | 'passed' | 'cut' | 'goal' | 'saved' | 'wide' | 'blocked', string>;
 }
 
 const uz: MomentTexts = {
+  caption: { beat: "ALDAB O'TDING!", passed: 'ANIQ PAS!', goal: 'GOL!', fouled: 'FOL!', lost: "TO'PNI BOY BERDING", cut: "PAS TO'SILDI", saved: 'QAYTARDI!', wide: 'YONGA KETDI', blocked: "TO'SIB QOLISHDI" },
   duelTitle: 'Nima qilasan?',
   duelText: (d) => `To'p senda. Oldingda — ${d}`,
   duel: {
@@ -47,6 +50,7 @@ const uz: MomentTexts = {
 };
 
 const en: MomentTexts = {
+  caption: { beat: 'SKINNED HIM!', passed: 'GREAT PASS!', goal: 'GOAL!', fouled: 'FOUL!', lost: 'BALL LOST', cut: 'PASS CUT OUT', saved: 'SAVED!', wide: 'WIDE', blocked: 'BLOCKED' },
   duelTitle: 'What will you do?',
   duelText: (d) => `The ball is yours. In front of you: ${d}`,
   duel: {
@@ -73,6 +77,7 @@ const en: MomentTexts = {
 };
 
 const ru: MomentTexts = {
+  caption: { beat: 'ОБЫГРАЛ!', passed: 'ТОЧНЫЙ ПАС!', goal: 'ГОЛ!', fouled: 'ФОЛ!', lost: 'ПОТЕРЯ МЯЧА', cut: 'ПАС ПЕРЕХВАЧЕН', saved: 'ВРАТАРЬ ОТБИЛ!', wide: 'МИМО', blocked: 'ЗАБЛОКИРОВАН' },
   duelTitle: 'Что будешь делать?',
   duelText: (d) => `Мяч у тебя. Перед тобой — ${d}`,
   duel: {
